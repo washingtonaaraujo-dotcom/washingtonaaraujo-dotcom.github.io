@@ -557,7 +557,9 @@ function tratarErro(e) {
   toast(e.message === 'Failed to fetch' ? 'Sem conexão com o computador da obra.' : e.message);
 }
 
+let tentarSozinho = null;
 async function iniciar() {
+  clearTimeout(tentarSozinho);
   if (REMOTO && !guardado('px_obra', '')) {
     $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>PRANCHEX</h1>
       <p>Abra o <b>link</b> que o responsável pela obra mandou para você (pelo WhatsApp).</p>
@@ -573,7 +575,9 @@ async function iniciar() {
     $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>Robô desligado</h1>
       <p>Não encontrei o computador da obra. Ele pode estar desligado ou sem internet.</p>
       <button class="btn" onclick="iniciar()" style="width:100%">Tentar de novo</button>
+      <p style="color:var(--fraco);font-size:13px">Estou tentando de novo sozinho a cada 8 segundos…</p>
       ${favoritos.length ? '<p>Os projetos que você já abriu antes podem abrir sem conexão, pelos Favoritos.</p>' : ''}</div>`;
+    tentarSozinho = setTimeout(iniciar, 8000);
     return;
   }
   try {
@@ -589,11 +593,13 @@ async function iniciar() {
     $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>Sem conexão</h1>
       <p>Não consegui falar com o computador da obra. Confira se o robô está ligado e se você está no mesmo Wi-Fi.</p>
       <button class="btn" onclick="iniciar()" style="width:100%">Tentar de novo</button>
+      <p style="color:var(--fraco);font-size:13px">Estou tentando de novo sozinho a cada 8 segundos…</p>
       ${favoritos.length ? '<p>Seus favoritos já abertos antes podem funcionar sem conexão.</p>' : ''}</div>`;
+    tentarSozinho = setTimeout(iniciar, 8000);
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612091515';
+const VERSAO = '202612091520';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
