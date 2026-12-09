@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<title>PRANCHEX</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PRANCHEX">
+<style>
+:root{--fundo:#101418;--cartao:#182027;--borda:#27313a;--texto:#e8ecef;--fraco:#9aa6b0;--amarelo:#f5c400;--verde:#3ecf8e;--vermelho:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+.app{max-width:860px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+header{position:sticky;top:0;z-index:5;background:var(--fundo);padding:14px 16px 10px;border-bottom:1px solid var(--borda)}
+.topo{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.logo{width:34px;height:34px;flex:0 0 34px}
+.marca{font-weight:800;font-size:20px;letter-spacing:.04em}
+#instalar{height:34px;font-size:13px;padding:0 10px;white-space:nowrap}
+.status{margin-left:auto;font-size:12px;color:var(--fraco);text-align:right}
+.busca{display:flex;gap:8px}
+.busca input{flex:1;min-width:0;height:48px;border-radius:12px;border:1.5px solid var(--borda);background:var(--cartao);padding:0 14px;font-size:17px;outline:none}
+.busca input:focus{border-color:var(--amarelo)}
+.btn{height:48px;min-width:48px;border-radius:12px;border:0;background:var(--amarelo);color:#101418;font-weight:700;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.btn.sec{background:var(--cartao);color:var(--texto);border:1.5px solid var(--borda)}
+.btn svg{width:22px;height:22px}
+main{flex:1;padding:12px 12px 96px}
+body{background:#0b141a}
+.aviso{color:var(--fraco);font-size:14px;margin:6px 2px 12px}
+.lista{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;align-items:flex-start;background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:12px}
+.item.lembrado{border-color:var(--amarelo)}
+.tipo{flex:0 0 42px;height:50px;border-radius:8px;display:flex;align-items:flex-end;justify-content:center;font-size:10px;font-weight:800;color:#fff;padding-bottom:6px;background:#5b6875}
+.tipo.pdf{background:#d94848}.tipo.dwg,.tipo.dxf{background:#2f7bd6}.tipo.doc,.tipo.docx{background:#2b5fb8}.tipo.xls,.tipo.xlsx{background:#25915a}
+.info{flex:1;min-width:0;position:relative}
+.cab{display:flex;gap:8px;align-items:flex-start}.cab .nome{flex:1}
+.acao.estrela{height:38px;width:38px;padding:0;justify-content:center;flex:0 0 38px;margin:-6px -6px 0 0;background:none;border-color:transparent}
+.acao.estrela svg{width:22px;height:22px}
+.nome{font-weight:650;font-size:15px;line-height:1.3;word-break:break-word}
+.pasta{font-size:12.5px;color:var(--fraco);margin-top:3px;word-break:break-word}
+.trecho{font-size:13px;color:#c9d2d9;margin-top:6px;background:#11181e;border-radius:8px;padding:6px 8px}
+.acoes{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.acao{height:38px;border-radius:10px;border:1px solid var(--borda);background:#11181e;padding:0 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;text-decoration:none;color:var(--texto)}
+.acao.prim{background:var(--amarelo);border-color:var(--amarelo);color:#101418;font-weight:700}
+.acao svg{width:18px;height:18px}
+.estrela.on svg{fill:var(--amarelo);stroke:var(--amarelo)}
+nav{position:fixed;bottom:0;left:0;right:0;background:#0b0f13;border-top:1px solid var(--borda);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav .abas{display:flex;max-width:860px;width:100%}
+nav button{flex:1;height:64px;border:0;background:none;color:var(--fraco);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;cursor:pointer}
+nav button.on{color:var(--amarelo)}
+nav svg{width:24px;height:24px}
+.vazio{text-align:center;color:var(--fraco);padding:40px 10px;line-height:1.5}
+.vazio b{color:var(--texto)}
+.tela{max-width:420px;margin:60px auto;padding:24px;background:var(--cartao);border:1px solid var(--borda);border-radius:18px;text-align:center}
+.tela h1{font-size:22px;margin:12px 0 8px}
+.tela p{color:var(--fraco);line-height:1.5}
+.tela input,.tela textarea{width:100%;height:48px;border-radius:12px;border:1.5px solid var(--borda);background:#11181e;padding:0 14px;margin:10px 0;font-size:17px}
+.tela textarea{height:110px;padding:10px;font-size:13px}
+.codigo{font-size:28px;font-weight:800;letter-spacing:.08em;color:var(--amarelo);margin:10px 0}
+.pessoa{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;background:var(--cartao);border:1px solid var(--borda);border-radius:14px;padding:12px}
+.pessoa .info{flex:1 1 160px}.pessoa .info span{font-size:12px;color:var(--fraco)}
+.selo{font-size:11px;padding:3px 8px;border-radius:20px;background:#11181e;border:1px solid var(--borda)}
+.selo.ok{color:var(--verde);border-color:#245c45}.selo.esp{color:var(--amarelo);border-color:#5c4d12}
+.carregando{display:flex;align-items:center;gap:10px;color:var(--fraco);padding:16px 4px}
+.giro{width:20px;height:20px;border:3px solid var(--borda);border-top-color:var(--amarelo);border-radius:50%;animation:g 0.8s linear infinite}
+@keyframes g{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#e8ecef;color:#101418;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;z-index:20;max-width:90%;text-align:center}
+.chat{display:flex;flex-direction:column;gap:8px;padding-bottom:84px}
+.bal{max-width:86%;padding:8px 10px 18px;border-radius:12px;position:relative;line-height:1.4;font-size:15px;word-wrap:break-word}
+.bal.eu{align-self:flex-end;background:#005c4b;border-top-right-radius:3px}
+.bal.robo{align-self:flex-start;background:#202c33;border-top-left-radius:3px}
+.bal .hora{position:absolute;right:9px;bottom:3px;font-size:11px;color:#a8b3ba}
+.bal img.foto{display:block;max-width:220px;max-height:260px;border-radius:8px;margin-bottom:4px}
+.bal .item{background:#111b21;border-color:#2a3942;margin-top:8px;padding:10px}
+.bal .lista{gap:0}
+.bal.robo.tem-itens{max-width:96%;width:96%}
+.bal .acoes{gap:5px}.bal .acoes .acao{padding:0 10px}
+.digitando{align-self:flex-start;background:#202c33;border-radius:12px;padding:10px 14px;display:flex;gap:4px}
+.digitando i{width:7px;height:7px;border-radius:50%;background:#8696a0;animation:pulo 1s infinite}
+.digitando i:nth-child(2){animation-delay:.15s}.digitando i:nth-child(3){animation-delay:.3s}
+@keyframes pulo{0%,60%,100%{opacity:.3}30%{opacity:1}}
+.compositor{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;justify-content:center;background:#0b0f13;padding:8px 10px;z-index:4;border-top:1px solid var(--borda)}
+.compositor form{display:flex;gap:8px;width:100%;max-width:860px}
+.compositor input{flex:1;min-width:0;height:46px;border-radius:24px;border:0;background:#202c33;padding:0 16px;font-size:16px;outline:none}
+.compositor .btn{border-radius:50%;width:46px;min-width:46px;height:46px;padding:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px solid #2a3942;background:#111b21;border-radius:16px;padding:6px 10px;font-size:13px;cursor:pointer;color:var(--texto)}
+h2{font-size:16px;margin:18px 2px 10px;color:var(--fraco);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+@media (min-width:700px){.item{padding:14px 16px}.nome{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+
+<script>
+const LOGO = '<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f5c400"/><path d="M18 46V18h15a9 9 0 0 1 0 18H18" fill="none" stroke="#101418" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const I = {
+  busca: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  estrela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.5 6.4 20.4l1.1-6.3L3 9.7l6.2-.9z"/></svg>',
+  relogio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  equipe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>',
+  abrir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>',
+  compartilhar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg>',
+  enviar: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5l18-8.5L3 3.5v6.6l12 1.9-12 1.9z"/></svg>',
+  conversa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  baixar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'
+};
+
+// ---------- Estado ----------
+const guardado = (k, p) => { try { return JSON.parse(localStorage.getItem(k)) ?? p; } catch { return p; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const E = { token: guardado('px_token', ''), aba: 'conversa', termo: '', itens: [], tipoBusca: '', total: 0, lembrado: null, carregando: false, eu: null, info: null, msgFoto: '' };
+let favoritos = guardado('px_fav', []);
+let recentes = guardado('px_rec', []);
+let conversa = guardado('px_chat', []);
+const salvarConversa = () => { conversa = conversa.slice(-80); guardar('px_chat', conversa); };
+const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+const $ = s => document.querySelector(s);
+
+// ---------- Endereço do robô ----------
+// No GitHub (endereço fixo instalado no celular) o app descobre sozinho onde o robô está:
+// o robô avisa o endereço novo num canal secreto do ntfy.sh toda vez que liga.
+const REMOTO = /github\.io$/i.test(location.hostname);
+let BASE = '';
+(() => { const m = location.hash.match(/obra=([a-z0-9-]+)/i); if (m) { guardar('px_obra', m[1]); history.replaceState(null, '', location.pathname); } })();
+async function descobrirBase(forcar) {
+  if (!REMOTO) return true;
+  const obra = guardado('px_obra', '');
+  if (!obra) return false;
+  const tentar = async u => { try { const r = await fetch(u + 'api/eu', { headers: { 'X-Token': E.token }, cache: 'no-store' }); return r.ok; } catch { return false; } };
+  const salvo = guardado('px_base', '');
+  if (salvo && !forcar && await tentar(salvo)) { BASE = salvo; return true; }
+  try {
+    const txt = await fetch(`https://ntfy.sh/${encodeURIComponent(obra)}/json?poll=1&since=all`, { cache: 'no-store' }).then(r => r.text());
+    const msgs = txt.trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } })
+      .filter(m => m && m.event === 'message' && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(m.message));
+    for (const m of msgs.reverse()) { const u = m.message + '/'; if (await tentar(u)) { BASE = u; guardar('px_base', u); return true; } }
+  } catch {}
+  return false;
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tam = b => b > 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+
+async function api(caminho, opcoes = {}, deNovo) {
+  let r;
+  try { r = await fetch(BASE + caminho, { ...opcoes, headers: { ...(opcoes.headers || {}), 'X-Token': E.token } }); }
+  catch (e) { if (REMOTO && !deNovo && await descobrirBase(true)) return api(caminho, opcoes, true); throw e; }
+  let dados = {}; try { dados = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error(dados.erro || 'Erro ' + r.status); e.status = r.status; e.dados = dados; throw e; }
+  return dados;
+}
+const urlArquivo = (it, baixar) => `${BASE}api/arquivo/${it.id}?t=${encodeURIComponent(E.token)}${baixar ? '&baixar=1' : ''}`;
+
+// ---------- Telas ----------
+function telaEntrar(msg) {
+  $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}
+    <h1>PRANCHEX</h1><p>Projetos da obra no seu celular. Cadastre-se para pedir acesso.</p>
+    <form id="f"><label for="nome" style="display:none">Seu nome</label><input id="nome" placeholder="Seu nome" autocomplete="name" required maxlength="40">
+    <label for="tel" style="display:none">Celular com DDD</label><input id="tel" type="tel" inputmode="tel" placeholder="Celular com DDD" autocomplete="tel-national" required maxlength="16">
+    <button class="btn" style="width:100%">Pedir acesso</button></form>
+    ${msg ? `<p style="color:var(--vermelho)">${esc(msg)}</p>` : ''}</div>`;
+  $('#tel').oninput = e => {
+    const d = e.target.value.replace(/\D/g, '').slice(0, 11);
+    e.target.value = d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d;
+  };
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault();
+    try {
+      const r = await fetch(BASE + 'api/entrar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: $('#nome').value, telefone: $('#tel').value }) }).then(x => x.json());
+      if (!r.token) return telaEntrar(r.erro || 'Não deu certo.');
+      E.token = r.token; guardar('px_token', r.token); guardar('px_id', r.id);
+      iniciar();
+    } catch { telaEntrar('Sem conexão com o computador da obra.'); }
+  };
+}
+function telaAguardando(id) {
+  $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}
+    <h1>Aguardando liberação</h1><p>Avise o responsável pela obra. Seu código é:</p>
+    <div class="codigo">${esc(id || guardado('px_id', ''))}</div>
+    <button class="btn" id="tentar" style="width:100%">Já fui liberado</button>
+    <p><a href="#" id="sair" style="color:var(--fraco)">Usar outro nome</a></p></div>`;
+  $('#tentar').onclick = iniciar;
+  $('#sair').onclick = e => { e.preventDefault(); guardar('px_token', ''); E.token = ''; telaEntrar(); };
+}
+function telaLicenca(d) {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}
+    <h1>Robô bloqueado</h1><p>${esc(d.erro || 'Sem licença')}.</p>
+    <p>Código deste computador:</p><div class="codigo">${esc(d.codigo || '')}</div>
+    <p>Para liberar, fale com:<br><b>${esc(d.suporte || '')}</b></p>
+    ${local ? `<p>Recebeu a licença? Abra o arquivo licenca....txt, copie tudo e cole aqui:</p>
+      <textarea id="lic" placeholder="RP1...."></textarea><button class="btn" id="inst" style="width:100%">Instalar licença</button>` : ''}</div>`;
+  if (local) $('#inst').onclick = async () => {
+    try { const r = await api('api/licenca', { method: 'POST', body: $('#lic').value }); toast('Licença instalada até ' + r.ate.split('-').reverse().join('/')); setTimeout(iniciar, 800); }
+    catch (e) { toast(e.message); }
+  };
+}
+
+function principal() {
+  const dono = E.eu && E.eu.dono;
+  $('#app').innerHTML = `
+  <header>
+    <div class="topo" style="margin-bottom:0">${LOGO}<span class="marca">PRANCHEX</span><button class="acao prim" id="instalar" hidden>Instalar app</button><span class="status" id="status"></span></div>
+  </header>
+  <main id="conteudo"></main>
+  <div class="compositor" id="compositor"><form id="fc">
+    <label for="msg" style="display:none">Mensagem</label>
+    <input id="msg" placeholder="Mensagem (ex.: h07 015)" autocomplete="off" enterkeyhint="send">
+    <button class="btn sec" type="button" id="foto" aria-label="Foto do carimbo" style="border-radius:50%">${I.camera}</button>
+    <button class="btn" aria-label="Enviar">${I.enviar}</button>
+  </form></div>
+  <nav><div class="abas">
+    <button data-aba="conversa">${I.conversa}Conversa</button>
+    <button data-aba="favoritos">${I.estrela}Favoritos</button>
+    <button data-aba="recentes">${I.relogio}Recentes</button>
+    ${dono ? `<button data-aba="equipe">${I.equipe}Equipe</button>` : ''}
+  </div></nav>`;
+  $('#fc').onsubmit = ev => { ev.preventDefault(); const t = $('#msg').value.trim(); $('#msg').value = ''; if (t) mandar(t); };
+  $('#foto').onclick = () => $('#camera').click();
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => { E.aba = b.dataset.aba; desenhar(); });
+  if (!conversa.length) {
+    conversa.push({ de: 'robo', hora: horaAgora(), texto: `Olá${E.eu && E.eu.nome && E.eu.id !== 'computador' ? ', ' + E.eu.nome.split(' ')[0] : ''}! 👷 Eu acho os projetos da obra para você.\n\nMande o nome ou número (ex.: <b>h07 015</b>), uma palavra (ex.: <b>caixa coletora</b>) ou uma <b>foto do carimbo</b> pela câmera.`, chips: ['h07 015', 'drenagem', 'ajuda'] });
+    salvarConversa();
+  }
+  atualizarStatus();
+  mostrarInstalar();
+  desenhar();
+}
+function atualizarStatus() {
+  const s = $('#status'); if (!s || !E.info) return;
+  s.innerHTML = `${E.info.projetos} projetos${E.info.lendo ? '<br>lendo arquivos…' : ''}<br>${esc(E.eu ? E.eu.nome : '')}`;
+}
+
+function cartao(it, extra = {}) {
+  const fav = favoritos.some(f => f.id === it.id);
+  const ext = esc(it.ext || '?');
+  return `<div class="item${extra.lembrado ? ' lembrado' : ''}">
+    <div class="tipo ${ext}">${ext.toUpperCase().slice(0, 4)}</div>
+    <div class="info">
+      ${extra.lembrado ? '<div style="font-size:12px;color:var(--amarelo);margin-bottom:3px">Escolhido da última vez</div>' : ''}
+      <div class="cab"><div class="nome">${extra.num ? `<span style="color:var(--amarelo)">${extra.num}.</span> ` : ''}${esc(it.nome)}</div>
+        <button class="acao estrela${fav ? ' on' : ''}" data-fav="${it.id}" aria-label="${fav ? 'Tirar dos favoritos' : 'Guardar nos favoritos'}">${I.estrela}</button></div>
+      <div class="pasta">${esc(it.pasta || 'pasta principal')} · ${tam(it.tamanho || 0)}</div>
+      ${it.trecho ? `<div class="trecho">…${esc(it.trecho.slice(0, 160))}…</div>` : ''}
+      <div class="acoes">
+        <a class="acao prim" href="${urlArquivo(it)}" target="_blank" rel="noopener" data-abrir="${it.id}">${I.abrir}Abrir</a>
+        <button class="acao" data-comp="${it.id}">${I.compartilhar}Enviar</button>
+        <a class="acao" href="${urlArquivo(it, 1)}" data-abrir="${it.id}" aria-label="Baixar">${I.baixar}</a>
+      </div>
+    </div></div>`;
+}
+function ligarCartoes(lista) {
+  const achar = id => lista.find(x => x.id === id);
+  document.querySelectorAll('[data-abrir]').forEach(a => a.addEventListener('click', () => {
+    const it = achar(a.dataset.abrir); if (!it) return;
+    recentes = [{ ...it, trecho: undefined, quando: Date.now() }, ...recentes.filter(r => r.id !== it.id)].slice(0, 30); guardar('px_rec', recentes);
+    if (E.aba === 'conversa') { const m = [...conversa].reverse().find(x => (x.itens || []).some(y => y.id === it.id)); if (m && m.termo && m.itens.length > 1) api('api/escolha', { method: 'POST', body: JSON.stringify({ termo: m.termo, id: it.id }) }).catch(() => {}); }
+  }));
+  document.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => {
+    const it = achar(b.dataset.fav); if (!it) return;
+    const tem = favoritos.some(f => f.id === it.id);
+    favoritos = tem ? favoritos.filter(f => f.id !== it.id) : [{ ...it, trecho: undefined }, ...favoritos];
+    guardar('px_fav', favoritos); toast(tem ? 'Tirado dos favoritos' : 'Salvo nos favoritos'); desenhar();
+  });
+  document.querySelectorAll('[data-comp]').forEach(b => b.onclick = async () => {
+    const it = achar(b.dataset.comp); if (!it) return;
+    try {
+      toast('Preparando o arquivo…');
+      const blob = await fetch(urlArquivo(it)).then(r => { if (!r.ok) throw new Error(); return r.blob(); });
+      const arq = new File([blob], it.nome, { type: blob.type });
+      if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq], title: it.nome });
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = it.nome; a.click(); toast('Baixado. Envie pelo app que quiser.'); }
+    } catch (e) { if (e && e.name !== 'AbortError') toast('Não consegui enviar o arquivo.'); }
+  });
+}
+
+function desenhar() {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.aba === E.aba));
+  const c = $('#conteudo'); if (!c) return;
+  const cp = $('#compositor'); if (cp) cp.style.display = E.aba === 'conversa' ? '' : 'none';
+  if (E.aba === 'favoritos') {
+    c.innerHTML = favoritos.length ? `<div class="lista">${favoritos.map(it => cartao(it)).join('')}</div>` : `<div class="vazio">Nenhum favorito ainda.<br>Toque na <b>estrela</b> de um projeto para guardar aqui.</div>`;
+    return ligarCartoes(favoritos);
+  }
+  if (E.aba === 'recentes') {
+    c.innerHTML = recentes.length ? `<div class="lista">${recentes.map(it => cartao(it)).join('')}</div>` : `<div class="vazio">Os projetos que você abrir aparecem aqui.</div>`;
+    return ligarCartoes(recentes);
+  }
+  if (E.aba === 'equipe') return desenharEquipe(c);
+  if (E.aba === 'conversa') return desenharConversa(c);
+  if (E.carregando) { c.innerHTML = `<div class="carregando"><div class="giro"></div>${esc(E.carregando)}</div>`; return; }
+  if (!E.termo && !E.msgFoto) {
+    c.innerHTML = `<div class="vazio"><b>Procure um projeto</b><br>pelo nome, número ou uma palavra de dentro do PDF.<br><br>
+      Ex.: <b>h07 015</b> · <b>drenagem</b> · <b>caixa de contenção</b><br><br>
+      Ou toque na <b>câmera</b> e fotografe o carimbo da prancha ou a tela do CAD.</div>`;
+    return;
+  }
+  const titulo = E.msgFoto ? E.msgFoto
+    : E.tipoBusca === 'dentro' ? `Achei "${esc(E.termo)}" dentro de ${E.total} arquivo(s)`
+    : `${E.total} arquivo(s) para "${esc(E.termo)}"`;
+  c.innerHTML = `<div class="aviso">${titulo}${E.total > E.itens.length ? ` — mostrando ${E.itens.length}, escreva mais para filtrar` : ''}</div>` +
+    (E.itens.length ? `<div class="lista">${E.itens.map((it, i) => cartao(it, { num: E.itens.length > 1 ? i + 1 : 0, lembrado: it.id === E.lembrado })).join('')}</div>`
+      : `<div class="vazio">Não achei nada${E.termo ? ` para "<b>${esc(E.termo)}</b>"` : ''}.<br>Tente outra palavra ou só o número (ex.: <b>h07 015</b>).</div>`);
+  ligarCartoes(E.itens);
+}
+
+// ---------- Conversa (igual WhatsApp) ----------
+function desenharConversa(c) {
+  const todos = [];
+  c.innerHTML = `<div class="chat">${conversa.map(m => {
+    const itens = (m.itens || []).map((it, i) => { todos.push(it); return cartao(it, { num: m.itens.length > 1 ? i + 1 : 0, lembrado: it.id === m.lembrado }); }).join('');
+    return `<div class="bal ${m.de}${(m.itens || []).length ? ' tem-itens' : ''}">${m.foto ? `<img class="foto" src="${m.foto}" alt="Foto enviada">` : ''}${m.texto ? `<div style="white-space:pre-line">${m.texto}</div>` : ''}${itens ? `<div class="lista">${itens}</div>` : ''}${m.chips ? `<div class="chips">${m.chips.map(t => `<button class="chip" data-chip="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}<span class="hora">${esc(m.hora || '')}</span></div>`;
+  }).join('')}${E.digitando ? '<div class="digitando" aria-label="Robô digitando"><i></i><i></i><i></i></div>' : ''}</div>`;
+  ligarCartoes(todos);
+  c.querySelectorAll('[data-chip]').forEach(b => b.onclick = () => mandar(b.dataset.chip));
+  requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+}
+function falaRobo(msg) { conversa.push({ de: 'robo', hora: horaAgora(), ...msg }); salvarConversa(); E.digitando = false; if (E.aba === 'conversa') desenhar(); }
+function ultimaLista() { for (let i = conversa.length - 1; i >= 0; i--) if (conversa[i].de === 'robo' && (conversa[i].itens || []).length > 1) return conversa[i]; return null; }
+
+async function mandar(texto) {
+  E.aba = 'conversa';
+  conversa.push({ de: 'eu', hora: horaAgora(), texto: esc(texto) }); salvarConversa();
+  E.digitando = true; desenhar();
+  const t = texto.trim().toLowerCase();
+  // número = item da última lista
+  if (/^\d{1,2}$/.test(t)) {
+    const l = ultimaLista(); const n = Number(t);
+    if (l && n >= 1 && n <= l.itens.length) {
+      const it = l.itens[n - 1];
+      if (l.termo) api('api/escolha', { method: 'POST', body: JSON.stringify({ termo: l.termo, id: it.id }) }).catch(() => {});
+      return falaRobo({ texto: `Aqui está o <b>${n}</b>: 👇`, itens: [it] });
+    }
+  }
+  if (['ajuda', 'menu', 'oi', 'ola', 'olá', 'bom dia', 'boa tarde', 'boa noite'].includes(t)) {
+    return falaRobo({ texto: `Como pedir:\n• nome ou número: <b>h07 015</b>\n• palavra: <b>caixa coletora</b>\n• algo escrito dentro do PDF: <b>liquidos perigosos</b>\n• 📷 foto do carimbo ou da tela do CAD\n• quando eu mandar uma lista, responda só o <b>número</b>`, chips: ['h07 015', 'drenagem'] });
+  }
+  if (t === 'limpar') { conversa = []; salvarConversa(); E.digitando = false; return principal(); }
+  try {
+    const r = await api('api/buscar?q=' + encodeURIComponent(texto));
+    const itens = (r.itens || []).slice(0, 20);
+    if (!itens.length) return falaRobo({ texto: `🤔 Não achei nada para "<b>${esc(texto)}</b>"${r.lendo ? ' (ainda estou lendo os arquivos)' : ''}.\nTente outra palavra ou só o número, ex.: <b>h07 015</b>.` });
+    const dentro = r.tipo === 'dentro';
+    const intro = itens.length === 1 ? (dentro ? `🔎 Achei "${esc(texto)}" dentro deste arquivo:` : 'Achei! 👇')
+      : (dentro ? `🔎 Achei "${esc(texto)}" dentro de <b>${r.total}</b> arquivos.` : `Achei <b>${r.total}</b> arquivos.`) + ` Responda o <b>número</b> ou toque em Abrir:` + (r.total > itens.length ? `\n(mostrando ${itens.length}; escreva mais para filtrar)` : '');
+    falaRobo({ texto: (r.lembrado ? '🧠 O primeiro foi o escolhido da última vez.\n' : '') + intro, itens, termo: texto, lembrado: r.lembrado });
+  } catch (e) { E.digitando = false; tratarErro(e); falaRobo({ texto: '⚠️ ' + esc(e.message === 'Failed to fetch' ? 'Sem conexão com o computador da obra.' : e.message) }); }
+}
+
+async function desenharEquipe(c) {
+  c.innerHTML = `<div class="carregando"><div class="giro"></div>Carregando…</div>`;
+  try {
+    const [u, a, info] = await Promise.all([api('api/usuarios'), api('api/aprendido'), api('api/eu')]);
+    E.info = info;
+    const pend = u.pessoas.filter(p => !p.liberado);
+    const end = (E.info && E.info.enderecos) || {};
+    const link = end.fixo || end.internet;
+    const msgZap = link ? encodeURIComponent(`Instale o app PRANCHEX dos projetos da obra: abra este link no celular (Chrome no Android, Safari no iPhone), cadastre-se e toque em "Instalar app" ou "Adicionar à Tela de Início": ${link}`) : '';
+    c.innerHTML = `<h2>Endereço do app</h2>
+      ${link ? `<div class="pessoa"><div class="info"><div class="nome" style="word-break:break-all">${esc(link)}</div><span>${end.fixo ? 'Link FIXO: a equipe instala uma vez só. Funciona no 4G, no Android e no iPhone, mesmo quando o robô reinicia.' : 'Funciona no 4G. Muda quando o robô reinicia.'}</span></div>
+          <button class="acao" id="copiar">Copiar</button><a class="acao prim" href="https://wa.me/?text=${msgZap}" target="_blank" rel="noopener">Enviar para a equipe</a></div>`
+        : `<div class="aviso">Só no Wi-Fi da obra: ${(end.rede || []).map(esc).join(' · ') || '—'}<br>Para funcionar no 4G e instalar como app, coloque o cloudflared.exe na pasta do robô.</div>`}
+      <h2>Pedidos de acesso</h2>
+      ${pend.length ? `<div class="lista">${pend.map(p => pessoa(p)).join('')}</div>` : '<div class="aviso">Ninguém esperando.</div>'}
+      <h2>Equipe liberada</h2><div class="lista">${u.pessoas.filter(p => p.liberado).map(p => pessoa(p)).join('') || '<div class="aviso">Ninguém ainda.</div>'}</div>
+      <h2>Pedidos que não achei</h2>
+      ${a.naoAchados.length ? `<div class="aviso">${a.naoAchados.map(x => esc(x.termo)).join(' · ')}</div>` : '<div class="aviso">Nada por enquanto.</div>'}
+      <div class="aviso" style="margin-top:20px">Para alguém usar no celular: ele abre o endereço do app no mesmo Wi-Fi, se cadastra com nome e celular e aparece aqui para você liberar. Um <b>dono</b> também pode liberar pessoas pelo celular.</div>`;
+    const cp = c.querySelector('#copiar'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(link).then(() => toast('Link copiado'), () => toast(link)); };
+    c.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
+      if (b.dataset.acao === 'apagar' && !confirmarDireto(b)) return;
+      try { await api(`api/usuarios/${b.dataset.u}/${b.dataset.acao}`, { method: 'POST' }); desenharEquipe(c); } catch (e) { toast(e.message); }
+    });
+  } catch (e) { c.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; }
+}
+function confirmarDireto(b) { if (b.dataset.certeza) return true; b.dataset.certeza = '1'; b.textContent = 'Confirmar'; return false; }
+function pessoa(p) {
+  const tel = p.telefone ? p.telefone.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : '';
+  return `<div class="pessoa"><div class="info"><div class="nome">${esc(p.nome)}</div>
+    <span>${tel ? `<a href="https://wa.me/${esc(p.telefone)}" target="_blank" rel="noopener" style="color:var(--fraco)">${esc(tel)}</a> · ` : ''}código ${esc(p.id)}${p.aparelhoNovo ? ' · <b style="color:var(--amarelo)">aparelho novo</b>' : ''}</span></div>
+    ${p.dono ? `<span class="selo ok">Dono</span><button class="acao" data-u="${p.id}" data-acao="dono">Tirar de dono</button>` : p.liberado
+      ? `<span class="selo ok">Liberado</span><button class="acao" data-u="${p.id}" data-acao="dono">Tornar dono</button><button class="acao" data-u="${p.id}" data-acao="bloquear">Bloquear</button>`
+      : `<span class="selo esp">Esperando</span><button class="acao prim" data-u="${p.id}" data-acao="liberar">Liberar</button><button class="acao" data-u="${p.id}" data-acao="apagar">Recusar</button>`}</div>`;
+}
+
+// ---------- Instalar como aplicativo ----------
+let pedidoInstalar = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; mostrarInstalar(); });
+const ehIphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const jaInstalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function mostrarInstalar() {
+  const b = $('#instalar'); if (!b || jaInstalado()) return;
+  if (!pedidoInstalar && !(ehIphone && isSecureContext)) return;
+  b.hidden = false;
+  b.onclick = async () => {
+    if (pedidoInstalar) { pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; if (r.outcome === 'accepted') b.hidden = true; pedidoInstalar = null; }
+    else toast('No iPhone: toque em Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".');
+  };
+}
+
+// ---------- Ações ----------
+async function buscar(termo) {
+  termo = String(termo || '').trim(); E.termo = termo; E.msgFoto = '';
+  if (!termo) { E.itens = []; return desenhar(); }
+  E.carregando = 'Procurando…'; desenhar();
+  try {
+    const r = await api('api/buscar?q=' + encodeURIComponent(termo));
+    Object.assign(E, { itens: r.itens || [], tipoBusca: r.tipo, total: r.total || 0, lembrado: r.lembrado });
+  } catch (e) { tratarErro(e); E.itens = []; }
+  E.carregando = false; desenhar();
+}
+$('#camera').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  E.aba = 'conversa';
+  const foto = await reduzir(f);
+  let mini = '';
+  try { mini = await miniatura(foto); } catch {}
+  conversa.push({ de: 'eu', hora: horaAgora(), foto: mini, texto: mini ? '' : '📷 Foto' }); salvarConversa();
+  E.digitando = true; desenhar();
+  try {
+    const r = await api('api/foto', { method: 'POST', body: foto, headers: { 'Content-Type': 'application/octet-stream' } });
+    const itens = (r.itens || []).slice(0, 20);
+    if (!r.tipo) return falaRobo({ texto: `🤔 Não achei número de projeto na foto.${r.texto ? `\nLi: "${esc(r.texto)}"` : ''}\nTente mais de perto, com o carimbo reto e iluminado.` });
+    if (!itens.length) return falaRobo({ texto: `📷 Li <b>${esc(r.lido)}</b>, mas esse projeto não está na pasta.` });
+    falaRobo({ texto: r.tipo === 'dispositivo' ? `📷 Li <b>${esc(r.lido)}</b> (dispositivo). Aparece em ${itens.length} projeto(s), o desenho-padrão primeiro:` : `📷 Li <b>${esc(r.lido)}</b> na foto:` + (itens.length > 1 ? ' responda o número:' : ''), itens, termo: r.lido });
+  } catch (e) { E.digitando = false; tratarErro(e); falaRobo({ texto: '⚠️ Não consegui ler a foto.' }); }
+};
+async function miniatura(blob) {
+  const img = await createImageBitmap(blob);
+  const k = Math.min(1, 240 / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.6);
+}
+async function reduzir(arquivo) {
+  // diminui a foto para ~2400 px antes de mandar (mais rápido no 4G)
+  try {
+    const img = await createImageBitmap(arquivo);
+    const k = Math.min(1, 2400 / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.9));
+  } catch { return arquivo; }
+}
+function tratarErro(e) {
+  if (e.status === 401) { guardar('px_token', ''); E.token = ''; return telaEntrar(); }
+  if (e.status === 403 && e.dados && e.dados.id) return telaAguardando(e.dados.id);
+  if (e.status === 423) return telaLicenca(e.dados);
+  toast(e.message === 'Failed to fetch' ? 'Sem conexão com o computador da obra.' : e.message);
+}
+
+async function iniciar() {
+  if (REMOTO && !guardado('px_obra', '')) {
+    $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>PRANCHEX</h1>
+      <p>Abra o <b>link</b> que o responsável pela obra mandou para você (pelo WhatsApp).</p></div>`;
+    return;
+  }
+  if (REMOTO && !(await descobrirBase())) {
+    $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>Robô desligado</h1>
+      <p>Não encontrei o computador da obra. Ele pode estar desligado ou sem internet.</p>
+      <button class="btn" onclick="iniciar()" style="width:100%">Tentar de novo</button>
+      ${favoritos.length ? '<p>Os projetos que você já abriu antes podem abrir sem conexão, pelos Favoritos.</p>' : ''}</div>`;
+    return;
+  }
+  try {
+    const r = await api('api/eu');
+    E.eu = r.eu; E.info = r;
+    if (!r.licenca.ok) return telaLicenca({ erro: 'Licença: ' + r.licenca.motivo, codigo: r.licenca.codigo, suporte: r.licenca.suporte });
+    if (!r.eu) return telaEntrar();
+    if (!r.eu.liberado) return telaAguardando(r.eu.id);
+    principal();
+    setInterval(async () => { try { const s = await api('api/eu'); E.info = s; atualizarStatus(); } catch {} }, 30000);
+  } catch {
+    $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>Sem conexão</h1>
+      <p>Não consegui falar com o computador da obra. Confira se o robô está ligado e se você está no mesmo Wi-Fi.</p>
+      <button class="btn" onclick="iniciar()" style="width:100%">Tentar de novo</button>
+      ${favoritos.length ? '<p>Seus favoritos já abertos antes podem funcionar sem conexão.</p>' : ''}</div>`;
+  }
+}
+// Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
+const VERSAO = '202612091426';
+async function conferirVersao() {
+  try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
+}
+setInterval(conferirVersao, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) conferirVersao(); });
+iniciar();
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
