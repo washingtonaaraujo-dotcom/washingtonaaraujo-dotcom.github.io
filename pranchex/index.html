@@ -81,6 +81,12 @@ nav svg{width:24px;height:24px}
 .bal .lista{gap:0}
 .bal.robo.tem-itens{max-width:96%;width:96%}
 .bal .acoes{gap:5px}.bal .acoes .acao{padding:0 10px}
+.opcoes{display:flex;flex-direction:column;margin-top:6px;border-top:1px solid #2a3942}
+.opcao{display:flex;gap:10px;align-items:flex-start;text-align:left;background:none;border:0;border-bottom:1px solid #2a3942;color:var(--texto);padding:11px 4px;font-size:15px;cursor:pointer;width:100%}
+.opcao:active{background:#2a3942}
+.opcao b{color:var(--amarelo);min-width:22px}
+.opcao small{display:block;color:var(--fraco);font-size:12px;margin-top:2px}
+.opcao .tp{margin-left:auto;font-size:11px;color:var(--fraco);border:1px solid #2a3942;border-radius:5px;padding:1px 5px;align-self:center}
 .digitando{align-self:flex-start;background:#202c33;border-radius:12px;padding:10px 14px;display:flex;gap:4px}
 .digitando i{width:7px;height:7px;border-radius:50%;background:#8696a0;animation:pulo 1s infinite}
 .digitando i:nth-child(2){animation-delay:.15s}.digitando i:nth-child(3){animation-delay:.3s}
@@ -120,7 +126,7 @@ const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 const E = { token: guardado('px_token', ''), aba: 'conversa', termo: '', itens: [], tipoBusca: '', total: 0, lembrado: null, carregando: false, eu: null, info: null, msgFoto: '' };
 let favoritos = guardado('px_fav', []);
 let recentes = guardado('px_rec', []);
-let conversa = guardado('px_chat', []);
+let conversa = []; guardar('px_chat', []); // cada vez que abre, a conversa começa limpa
 const salvarConversa = () => { conversa = conversa.slice(-80); guardar('px_chat', conversa); };
 const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -378,13 +384,24 @@ function desenhar() {
 // ---------- Conversa (igual WhatsApp) ----------
 function desenharConversa(c) {
   const todos = [];
-  c.innerHTML = `<div class="chat">${conversa.map(m => {
-    const itens = (m.itens || []).map((it, i) => { todos.push(it); return cartao(it, { num: m.itens.length > 1 ? i + 1 : 0, lembrado: it.id === m.lembrado }); }).join('');
-    return `<div class="bal ${m.de}${(m.itens || []).length ? ' tem-itens' : ''}">${m.foto ? `<img class="foto" src="${m.foto}" alt="Foto enviada">` : ''}${m.texto ? `<div style="white-space:pre-line">${m.texto}</div>` : ''}${itens ? `<div class="lista">${itens}</div>` : ''}${m.chips ? `<div class="chips">${m.chips.map(t => `<button class="chip" data-chip="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}<span class="hora">${esc(m.hora || '')}</span></div>`;
+  c.innerHTML = `<div class="chat">${conversa.map((m, mi) => {
+    const lista = m.itens || [];
+    const itens = lista.length > 1
+      ? `<div class="opcoes">${lista.map((it, i) => `<button class="opcao" data-escolher="${mi}:${i}"><b>${i + 1}.</b><span>${esc(it.nome)}${it.id === m.lembrado ? ' <span style="color:var(--amarelo)">★ última escolha</span>' : ''}<small>${esc(it.pasta || 'pasta principal')}${estaSalvo(it.id) ? ' · ✓ no celular' : ''}</small></span><span class="tp">${esc((it.ext || '').toUpperCase())}</span></button>`).join('')}</div>`
+      : lista.map(it => { todos.push(it); return cartao(it, { lembrado: it.id === m.lembrado }); }).join('');
+    return `<div class="bal ${m.de}${lista.length === 1 ? ' tem-itens' : ''}">${m.foto ? `<img class="foto" src="${m.foto}" alt="Foto enviada">` : ''}${m.texto ? `<div style="white-space:pre-line">${m.texto}</div>` : ''}${itens ? `<div class="lista">${itens}</div>` : ''}${m.chips ? `<div class="chips">${m.chips.map(t => `<button class="chip" data-chip="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}<span class="hora">${esc(m.hora || '')}</span></div>`;
   }).join('')}${E.digitando ? '<div class="digitando" aria-label="Robô digitando"><i></i><i></i><i></i></div>' : ''}</div>`;
   ligarCartoes(todos);
   c.querySelectorAll('[data-chip]').forEach(b => b.onclick = () => mandar(b.dataset.chip));
+  c.querySelectorAll('[data-escolher]').forEach(b => b.onclick = () => { const [mi, i] = b.dataset.escolher.split(':').map(Number); escolher(conversa[mi], i); });
   requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+}
+function escolher(l, i) {
+  if (!l || !l.itens || !l.itens[i]) return;
+  const it = l.itens[i];
+  conversa.push({ de: 'eu', hora: horaAgora(), texto: String(i + 1) }); salvarConversa();
+  if (l.termo && !E.offline) api('api/escolha', { method: 'POST', body: JSON.stringify({ termo: l.termo, id: it.id }) }).catch(() => {});
+  falaRobo({ texto: `Aqui está o <b>${i + 1}</b>: 👇`, itens: [it] });
 }
 function falaRobo(msg) { conversa.push({ de: 'robo', hora: horaAgora(), ...msg }); salvarConversa(); E.digitando = false; if (E.aba === 'conversa') desenhar(); }
 function ultimaLista() { for (let i = conversa.length - 1; i >= 0; i--) if (conversa[i].de === 'robo' && (conversa[i].itens || []).length > 1) return conversa[i]; return null; }
@@ -398,9 +415,7 @@ async function mandar(texto) {
   if (/^\d{1,2}$/.test(t)) {
     const l = ultimaLista(); const n = Number(t);
     if (l && n >= 1 && n <= l.itens.length) {
-      const it = l.itens[n - 1];
-      if (l.termo) api('api/escolha', { method: 'POST', body: JSON.stringify({ termo: l.termo, id: it.id }) }).catch(() => {});
-      return falaRobo({ texto: `Aqui está o <b>${n}</b>: 👇`, itens: [it] });
+      conversa.pop(); return escolher(l, n - 1);
     }
   }
   if (['ajuda', 'menu', 'oi', 'ola', 'olá', 'bom dia', 'boa tarde', 'boa noite'].includes(t)) {
@@ -414,7 +429,7 @@ async function mandar(texto) {
     if (!itens.length) return falaRobo({ texto: `🤔 Não achei nada para "<b>${esc(texto)}</b>"${r.lendo ? ' (ainda estou lendo os arquivos)' : ''}.\nTente outra palavra ou só o número, ex.: <b>h07 015</b>.` });
     const dentro = r.tipo === 'dentro';
     const intro = itens.length === 1 ? (dentro ? `🔎 Achei "${esc(texto)}" dentro deste arquivo:` : 'Achei! 👇')
-      : (dentro ? `🔎 Achei "${esc(texto)}" dentro de <b>${r.total}</b> arquivos.` : `Achei <b>${r.total}</b> arquivos.`) + ` Responda o <b>número</b> ou toque em Abrir:` + (r.total > itens.length ? `\n(mostrando ${itens.length}; escreva mais para filtrar)` : '');
+      : (dentro ? `🔎 Achei "${esc(texto)}" dentro de <b>${r.total}</b> arquivos.` : `Achei <b>${r.total}</b> arquivos.`) + ` Toque no que você quer ou responda o <b>número</b>:` + (r.total > itens.length ? `\n(mostrando ${itens.length}; escreva mais para filtrar)` : '');
     falaRobo({ texto: (r.lembrado ? '🧠 O primeiro foi o escolhido da última vez.\n' : '') + intro, itens, termo: texto, lembrado: r.lembrado });
   } catch (e) {
     if (e.message === 'Failed to fetch' && Object.keys(salvos).length) { entrarSemConexao(); return respostaSalvos(texto); }
@@ -515,7 +530,7 @@ $('#camera').onchange = async ev => {
     const itens = (r.itens || []).slice(0, 20);
     if (!r.tipo) return falaRobo({ texto: `🤔 Não achei número de projeto na foto.${r.texto ? `\nLi: "${esc(r.texto)}"` : ''}\nTente mais de perto, com o carimbo reto e iluminado.` });
     if (!itens.length) return falaRobo({ texto: `📷 Li <b>${esc(r.lido)}</b>, mas esse projeto não está na pasta.` });
-    falaRobo({ texto: r.tipo === 'dispositivo' ? `📷 Li <b>${esc(r.lido)}</b> (dispositivo). Aparece em ${itens.length} projeto(s), o desenho-padrão primeiro:` : `📷 Li <b>${esc(r.lido)}</b> na foto:` + (itens.length > 1 ? ' responda o número:' : ''), itens, termo: r.lido });
+    falaRobo({ texto: r.tipo === 'dispositivo' ? `📷 Li <b>${esc(r.lido)}</b> (dispositivo). Aparece em ${itens.length} projeto(s), o desenho-padrão primeiro:` : `📷 Li <b>${esc(r.lido)}</b> na foto:` + (itens.length > 1 ? ' toque no que você quer:' : ''), itens, termo: r.lido });
   } catch (e) { E.digitando = false; tratarErro(e); falaRobo({ texto: '⚠️ Não consegui ler a foto.' }); }
 };
 async function miniatura(blob) {
@@ -578,7 +593,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612091530';
+const VERSAO = '202612091515';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
