@@ -106,7 +106,7 @@ h2{font-size:16px;margin:18px 2px 10px;color:var(--fraco);font-weight:600;text-t
 </head>
 <body>
 <div class="app" id="app"></div>
-<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="camera" accept="image/*" hidden>
 
 <script>
 const LOGO = '<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f5c400"/><path d="M18 46V18h15a9 9 0 0 1 0 18H18" fill="none" stroke="#101418" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -330,7 +330,7 @@ function principal() {
   <div class="compositor" id="compositor"><form id="fc">
     <label for="msg" style="display:none">Mensagem</label>
     <input id="msg" placeholder="Mensagem (ex.: h07 015)" autocomplete="off" enterkeyhint="send">
-    <button class="btn sec" type="button" id="foto" aria-label="Foto do carimbo" style="border-radius:50%">${I.camera}</button>
+    <button class="btn sec" type="button" id="foto" aria-label="Foto do carimbo (câmera ou galeria)" style="border-radius:50%">${I.camera}</button>
     <button class="btn" aria-label="Enviar">${I.enviar}</button>
   </form></div>
   <nav><div class="abas">
@@ -475,7 +475,7 @@ async function mandar(texto) {
     }
   }
   if (['ajuda', 'menu', 'oi', 'ola', 'olá', 'bom dia', 'boa tarde', 'boa noite'].includes(t)) {
-    return falaRobo({ texto: `Como pedir:\n• nome ou número: <b>h07 015</b>\n• palavra: <b>caixa coletora</b>\n• algo escrito dentro do PDF: <b>liquidos perigosos</b>\n• 📷 foto do carimbo ou da tela do CAD\n• quando eu mandar uma lista, responda só o <b>número</b>
+    return falaRobo({ texto: `Como pedir:\n• nome ou número: <b>h07 015</b>\n• palavra: <b>caixa coletora</b>\n• algo escrito dentro do PDF: <b>liquidos perigosos</b>\n• 📷 foto do carimbo ou da tela do CAD (tire na hora ou escolha da galeria)\n• quando eu mandar uma lista, responda só o <b>número</b>
 • <b>revisões</b>: o que mudou nos últimos 30 dias`, chips: ['h07 015', 'drenagem', 'revisões'] });
   }
   if (['revisoes', 'revisões', 'revisao', 'revisão', 'revisões novas'].includes(t)) { E.digitando = false; return listarRevisoes(); }
@@ -664,7 +664,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612091600';
+const VERSAO = '202612091555';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
