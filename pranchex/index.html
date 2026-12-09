@@ -161,6 +161,59 @@ async function api(caminho, opcoes = {}, deNovo) {
 }
 const urlArquivo = (it, baixar) => `${BASE}api/arquivo/${it.id}?t=${encodeURIComponent(E.token)}${baixar ? '&baixar=1' : ''}`;
 
+// ---------- Projetos salvos no celular (abrem sem o computador da obra) ----------
+const CX_ARQ = 'pranchex-arquivos';
+const chaveArq = id => new URL('salvo/' + id, location.href).href;
+let salvos = guardado('px_salvos', {});
+const estaSalvo = id => !!salvos[id];
+const MAX_MB_SALVAR = 60, MAX_RECENTES_SALVOS = 20;
+const tipoExt = e => ({ pdf: 'application/pdf', dwg: 'application/acad', dxf: 'application/dxf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' }[String(e || '').toLowerCase()] || 'application/octet-stream');
+const salvando = new Set();
+async function salvarNoCelular(it) {
+  if (!('caches' in window) || !it || estaSalvo(it.id) || salvando.has(it.id) || E.offline || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
+  if ((it.tamanho || 0) > MAX_MB_SALVAR * 1e6) return;
+  salvando.add(it.id);
+  try {
+    const r = await fetch(urlArquivo(it), { cache: 'no-store' }); if (!r.ok) return;
+    const blob = await r.blob();
+    const c = await caches.open(CX_ARQ);
+    await c.put(chaveArq(it.id), new Response(blob, { headers: { 'Content-Type': blob.type || tipoExt(it.ext) } }));
+    salvos[it.id] = { nome: it.nome, ext: it.ext, pasta: it.pasta, tamanho: blob.size, quando: Date.now() };
+    await limparSalvos(); guardar('px_salvos', salvos);
+    if (E.aba !== 'conversa') desenhar();
+  } catch {} finally { salvando.delete(it.id); }
+}
+async function limparSalvos() {
+  // favoritos ficam sempre; dos outros, só os mais recentes
+  const fav = new Set(favoritos.map(f => f.id));
+  const outros = Object.entries(salvos).filter(([id]) => !fav.has(id)).sort((a, b) => b[1].quando - a[1].quando);
+  const sair = outros.slice(MAX_RECENTES_SALVOS);
+  if (!sair.length) return;
+  try { const c = await caches.open(CX_ARQ); for (const [id] of sair) { await c.delete(chaveArq(id)); delete salvos[id]; } } catch {}
+}
+async function blobSalvo(id) {
+  try { const r = await (await caches.open(CX_ARQ)).match(chaveArq(id)); return r ? await r.blob() : null; } catch { return null; }
+}
+async function abrirSalvo(it) {
+  const blob = await blobSalvo(it.id);
+  if (!blob) { delete salvos[it.id]; guardar('px_salvos', salvos); desenhar(); return toast('Este projeto não está salvo no celular.'); }
+  const url = URL.createObjectURL(new File([blob], it.nome, { type: blob.type || tipoExt(it.ext) }));
+  if (ehIphone) { location.href = url; return; }
+  const a = document.createElement('a'); a.href = url; a.download = it.nome; document.body.appendChild(a); a.click(); a.remove();
+  toast('Abrindo o projeto salvo…');
+}
+const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function buscarSalvos(texto) {
+  const pal = semAcento(texto).split(' ').filter(Boolean);
+  const vistos = new Set(), lista = [];
+  for (const it of [...favoritos, ...recentes, ...Object.entries(salvos).map(([id, v]) => ({ id, ...v }))]) {
+    if (!estaSalvo(it.id) || vistos.has(it.id)) continue; vistos.add(it.id);
+    const nome = semAcento(it.nome + ' ' + (it.pasta || '')), junto = nome.replace(/ /g, '');
+    if (pal.every(p => nome.includes(p) || junto.includes(p))) lista.push(it);
+  }
+  return lista;
+}
+
 // ---------- Telas ----------
 function telaEntrar(msg) {
   $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}
@@ -212,6 +265,7 @@ function principal() {
   <header>
     <div class="topo" style="margin-bottom:0">${LOGO}<span class="marca">PRANCHEX</span><button class="acao prim" id="instalar" hidden>Instalar app</button><span class="status" id="status"></span></div>
   </header>
+  ${E.offline ? `<div class="aviso" style="margin:8px 12px 0;border-color:var(--amarelo)">📴 <b>Computador da obra desligado ou sem internet.</b> Você pode abrir os projetos <b>salvos no celular</b> (✓). Eu tento conectar de novo sozinho.</div>` : ''}
   <main id="conteudo"></main>
   <div class="compositor" id="compositor"><form id="fc">
     <label for="msg" style="display:none">Mensagem</label>
@@ -223,7 +277,7 @@ function principal() {
     <button data-aba="conversa">${I.conversa}Conversa</button>
     <button data-aba="favoritos">${I.estrela}Favoritos</button>
     <button data-aba="recentes">${I.relogio}Recentes</button>
-    ${dono ? `<button data-aba="equipe">${I.equipe}Equipe</button>` : ''}
+    ${dono && !E.offline ? `<button data-aba="equipe">${I.equipe}Equipe</button>` : ''}
   </div></nav>`;
   $('#fc').onsubmit = ev => { ev.preventDefault(); const t = $('#msg').value.trim(); $('#msg').value = ''; if (t) mandar(t); };
   $('#foto').onclick = () => $('#camera').click();
@@ -237,7 +291,9 @@ function principal() {
   desenhar();
 }
 function atualizarStatus() {
-  const s = $('#status'); if (!s || !E.info) return;
+  const s = $('#status'); if (!s) return;
+  if (E.offline) { s.innerHTML = '<span style="color:var(--amarelo)">📴 sem conexão<br>só os salvos</span>'; return; }
+  if (!E.info) return;
   s.innerHTML = `${E.info.projetos} projetos${E.info.lendo ? '<br>lendo arquivos…' : ''}<br>${esc(E.eu ? E.eu.nome : '')}`;
 }
 
@@ -250,12 +306,14 @@ function cartao(it, extra = {}) {
       ${extra.lembrado ? '<div style="font-size:12px;color:var(--amarelo);margin-bottom:3px">Escolhido da última vez</div>' : ''}
       <div class="cab"><div class="nome">${extra.num ? `<span style="color:var(--amarelo)">${extra.num}.</span> ` : ''}${esc(it.nome)}</div>
         <button class="acao estrela${fav ? ' on' : ''}" data-fav="${it.id}" aria-label="${fav ? 'Tirar dos favoritos' : 'Guardar nos favoritos'}">${I.estrela}</button></div>
-      <div class="pasta">${esc(it.pasta || 'pasta principal')} · ${tam(it.tamanho || 0)}</div>
+      <div class="pasta">${esc(it.pasta || 'pasta principal')} · ${tam(it.tamanho || 0)}${estaSalvo(it.id) ? ' · <span style="color:var(--verde,#3fb950)">✓ salvo no celular</span>' : ''}</div>
       ${it.trecho ? `<div class="trecho">…${esc(it.trecho.slice(0, 160))}…</div>` : ''}
-      <div class="acoes">
-        <a class="acao prim" href="${urlArquivo(it)}" target="_blank" rel="noopener" data-abrir="${it.id}">${I.abrir}Abrir</a>
+      <div class="acoes">${E.offline ? (estaSalvo(it.id)
+        ? `<button class="acao prim" data-salvo="${it.id}">${I.abrir}Abrir</button><button class="acao" data-comp="${it.id}">${I.compartilhar}Enviar</button>`
+        : '<span style="font-size:13px;color:var(--fraco)">Precisa do computador da obra ligado</span>')
+      : `<a class="acao prim" href="${urlArquivo(it)}" target="_blank" rel="noopener" data-abrir="${it.id}">${I.abrir}Abrir</a>
         <button class="acao" data-comp="${it.id}">${I.compartilhar}Enviar</button>
-        <a class="acao" href="${urlArquivo(it, 1)}" data-abrir="${it.id}" aria-label="Baixar">${I.baixar}</a>
+        <a class="acao" href="${urlArquivo(it, 1)}" data-abrir="${it.id}" aria-label="Baixar">${I.baixar}</a>`}
       </div>
     </div></div>`;
 }
@@ -264,19 +322,22 @@ function ligarCartoes(lista) {
   document.querySelectorAll('[data-abrir]').forEach(a => a.addEventListener('click', () => {
     const it = achar(a.dataset.abrir); if (!it) return;
     recentes = [{ ...it, trecho: undefined, quando: Date.now() }, ...recentes.filter(r => r.id !== it.id)].slice(0, 30); guardar('px_rec', recentes);
+    setTimeout(() => salvarNoCelular(it), 1500);
     if (E.aba === 'conversa') { const m = [...conversa].reverse().find(x => (x.itens || []).some(y => y.id === it.id)); if (m && m.termo && m.itens.length > 1) api('api/escolha', { method: 'POST', body: JSON.stringify({ termo: m.termo, id: it.id }) }).catch(() => {}); }
   }));
   document.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => {
     const it = achar(b.dataset.fav); if (!it) return;
     const tem = favoritos.some(f => f.id === it.id);
     favoritos = tem ? favoritos.filter(f => f.id !== it.id) : [{ ...it, trecho: undefined }, ...favoritos];
-    guardar('px_fav', favoritos); toast(tem ? 'Tirado dos favoritos' : 'Salvo nos favoritos'); desenhar();
+    guardar('px_fav', favoritos); toast(tem ? 'Tirado dos favoritos' : 'Salvo nos favoritos e no celular'); desenhar();
+    if (!tem) salvarNoCelular(it); else limparSalvos().then(() => guardar('px_salvos', salvos));
   });
+  document.querySelectorAll('[data-salvo]').forEach(b => b.onclick = () => { const it = achar(b.dataset.salvo); if (it) abrirSalvo(it); });
   document.querySelectorAll('[data-comp]').forEach(b => b.onclick = async () => {
     const it = achar(b.dataset.comp); if (!it) return;
     try {
       toast('Preparando o arquivo…');
-      const blob = await fetch(urlArquivo(it)).then(r => { if (!r.ok) throw new Error(); return r.blob(); });
+      const blob = (await blobSalvo(it.id)) || await fetch(urlArquivo(it)).then(r => { if (!r.ok) throw new Error(); return r.blob(); });
       const arq = new File([blob], it.nome, { type: blob.type });
       if (navigator.canShare && navigator.canShare({ files: [arq] })) await navigator.share({ files: [arq], title: it.nome });
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = it.nome; a.click(); toast('Baixado. Envie pelo app que quiser.'); }
@@ -346,6 +407,7 @@ async function mandar(texto) {
     return falaRobo({ texto: `Como pedir:\n• nome ou número: <b>h07 015</b>\n• palavra: <b>caixa coletora</b>\n• algo escrito dentro do PDF: <b>liquidos perigosos</b>\n• 📷 foto do carimbo ou da tela do CAD\n• quando eu mandar uma lista, responda só o <b>número</b>`, chips: ['h07 015', 'drenagem'] });
   }
   if (t === 'limpar') { conversa = []; salvarConversa(); E.digitando = false; return principal(); }
+  if (E.offline) return respostaSalvos(texto);
   try {
     const r = await api('api/buscar?q=' + encodeURIComponent(texto));
     const itens = (r.itens || []).slice(0, 20);
@@ -354,7 +416,27 @@ async function mandar(texto) {
     const intro = itens.length === 1 ? (dentro ? `🔎 Achei "${esc(texto)}" dentro deste arquivo:` : 'Achei! 👇')
       : (dentro ? `🔎 Achei "${esc(texto)}" dentro de <b>${r.total}</b> arquivos.` : `Achei <b>${r.total}</b> arquivos.`) + ` Responda o <b>número</b> ou toque em Abrir:` + (r.total > itens.length ? `\n(mostrando ${itens.length}; escreva mais para filtrar)` : '');
     falaRobo({ texto: (r.lembrado ? '🧠 O primeiro foi o escolhido da última vez.\n' : '') + intro, itens, termo: texto, lembrado: r.lembrado });
-  } catch (e) { E.digitando = false; tratarErro(e); falaRobo({ texto: '⚠️ ' + esc(e.message === 'Failed to fetch' ? 'Sem conexão com o computador da obra.' : e.message) }); }
+  } catch (e) {
+    if (e.message === 'Failed to fetch' && Object.keys(salvos).length) { entrarSemConexao(); return respostaSalvos(texto); }
+    E.digitando = false; tratarErro(e); falaRobo({ texto: '⚠️ ' + esc(e.message === 'Failed to fetch' ? 'Sem conexão com o computador da obra.' : e.message) });
+  }
+}
+function respostaSalvos(texto) {
+  const itens = buscarSalvos(texto).slice(0, 20);
+  if (!itens.length) return falaRobo({ texto: `📴 O computador da obra está desligado ou sem internet. Procurei "<b>${esc(texto)}</b>" só nos projetos <b>salvos no celular</b> e não achei.
+Projetos que você abre ou marca com ⭐ ficam salvos.` });
+  falaRobo({ texto: `📴 Sem o computador da obra. Achei <b>${itens.length}</b> nos projetos salvos no celular:`, itens, termo: texto });
+}
+let tentandoVoltar = null;
+function entrarSemConexao() {
+  if (E.offline) return;
+  E.offline = true; E.eu = E.eu || guardado('px_eu', null); principal(); desenhar();
+  clearInterval(tentandoVoltar);
+  tentandoVoltar = setInterval(async () => {
+    if (REMOTO && !(await descobrirBase(true))) return;
+    try { const r = await api('api/eu'); if (!r.eu || !r.eu.liberado) return; E.eu = r.eu; E.info = r; } catch { return; }
+    clearInterval(tentandoVoltar); E.offline = false; toast('Conectado ao computador da obra de novo'); principal(); desenhar();
+  }, 20000);
 }
 
 async function desenharEquipe(c) {
@@ -470,7 +552,9 @@ async function iniciar() {
     $('#btColaLink').onclick = () => { const m = ($('#colaLink').value || '').match(/obra=([a-z0-9-]+)/i) || ($('#colaLink').value || '').trim().match(/^(pranchex-[a-z0-9]+)$/i); if (!m) return toast('Link inválido. Cole o link inteiro que você recebeu.'); guardar('px_obra', m[1]); location.replace(location.pathname + '#obra=' + m[1]); location.reload(); };
     return;
   }
+  const podeSemConexao = () => E.token && Object.keys(salvos).length;
   if (REMOTO && !(await descobrirBase())) {
+    if (podeSemConexao()) return entrarSemConexao();
     $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>Robô desligado</h1>
       <p>Não encontrei o computador da obra. Ele pode estar desligado ou sem internet.</p>
       <button class="btn" onclick="iniciar()" style="width:100%">Tentar de novo</button>
@@ -479,13 +563,14 @@ async function iniciar() {
   }
   try {
     const r = await api('api/eu');
-    E.eu = r.eu; E.info = r;
+    E.eu = r.eu; E.info = r; if (r.eu) guardar('px_eu', { nome: r.eu.nome, id: r.eu.id, dono: r.eu.dono, liberado: r.eu.liberado });
     if (!r.licenca.ok) return telaLicenca({ erro: 'Licença: ' + r.licenca.motivo, codigo: r.licenca.codigo, suporte: r.licenca.suporte });
     if (!r.eu) return telaEntrar();
     if (!r.eu.liberado) return telaAguardando(r.eu.id);
     principal();
-    setInterval(async () => { try { const s = await api('api/eu'); E.info = s; atualizarStatus(); } catch {} }, 30000);
+    setInterval(async () => { if (E.offline) return; try { const s = await api('api/eu'); E.info = s; atualizarStatus(); } catch (e) { if (e.message === 'Failed to fetch' && podeSemConexao()) entrarSemConexao(); } }, 30000);
   } catch {
+    if (podeSemConexao()) return entrarSemConexao();
     $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>Sem conexão</h1>
       <p>Não consegui falar com o computador da obra. Confira se o robô está ligado e se você está no mesmo Wi-Fi.</p>
       <button class="btn" onclick="iniciar()" style="width:100%">Tentar de novo</button>
@@ -493,7 +578,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612091452';
+const VERSAO = '202612091530';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
