@@ -2,7 +2,6 @@
   "name": "PRANCHEX - Projetos da Obra",
   "short_name": "PRANCHEX",
   "description": "Ache e abra os projetos da obra pelo nome, por palavra ou por foto do carimbo.",
-  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#101418",

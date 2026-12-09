@@ -131,7 +131,7 @@ const $ = s => document.querySelector(s);
 // o robô avisa o endereço novo num canal secreto do ntfy.sh toda vez que liga.
 const REMOTO = /github\.io$/i.test(location.hostname);
 let BASE = '';
-(() => { const m = location.hash.match(/obra=([a-z0-9-]+)/i); if (m) { guardar('px_obra', m[1]); history.replaceState(null, '', location.pathname); } })();
+(() => { const m = location.hash.match(/obra=([a-z0-9-]+)/i); if (m) guardar('px_obra', m[1]); else { const o = guardado('px_obra', ''); if (o) history.replaceState(null, '', location.pathname + '#obra=' + o); } })();
 async function descobrirBase(forcar) {
   if (!REMOTO) return true;
   const obra = guardado('px_obra', '');
@@ -463,7 +463,11 @@ function tratarErro(e) {
 async function iniciar() {
   if (REMOTO && !guardado('px_obra', '')) {
     $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>PRANCHEX</h1>
-      <p>Abra o <b>link</b> que o responsável pela obra mandou para você (pelo WhatsApp).</p></div>`;
+      <p>Abra o <b>link</b> que o responsável pela obra mandou para você (pelo WhatsApp).</p>
+      <p>Ou copie o link e cole aqui:</p>
+      <input id="colaLink" placeholder="Cole o link da obra" style="width:100%;padding:12px;border-radius:10px;border:1px solid #444;background:#161b22;color:#fff;font-size:16px">
+      <button id="btColaLink" class="btn" style="margin-top:10px;width:100%">Entrar</button></div>`;
+    $('#btColaLink').onclick = () => { const m = ($('#colaLink').value || '').match(/obra=([a-z0-9-]+)/i) || ($('#colaLink').value || '').trim().match(/^(pranchex-[a-z0-9]+)$/i); if (!m) return toast('Link inválido. Cole o link inteiro que você recebeu.'); guardar('px_obra', m[1]); location.replace(location.pathname + '#obra=' + m[1]); location.reload(); };
     return;
   }
   if (REMOTO && !(await descobrirBase())) {
@@ -489,7 +493,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612091426';
+const VERSAO = '202612091452';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
