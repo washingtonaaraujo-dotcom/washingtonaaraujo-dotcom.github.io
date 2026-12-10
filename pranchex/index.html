@@ -66,6 +66,16 @@ nav button{position:relative}.bolinha{position:absolute;top:8px;left:calc(50% + 
 .renomear input{flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid var(--amarelo);background:#161b22;color:var(--texto);font-size:15px}
 .renomear .ext{color:var(--fraco);font-size:14px}
 .renomear .bts{display:flex;gap:6px}
+.visor{position:fixed;inset:0;z-index:50;background:#0b0e12;display:flex;flex-direction:column}
+.visor .barra{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;background:#161b22;border-bottom:1px solid var(--borda)}
+.visor .barra .t{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.visor .barra button,.visor .barra a{background:#222a33;color:var(--texto);border:0;border-radius:10px;min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:18px;text-decoration:none;cursor:pointer}
+.visor .folhas{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;background:#2a2f36}
+.visor .dentro{transform-origin:0 0;padding:8px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.visor canvas{background:#fff;box-shadow:0 1px 6px #0008;display:block}
+.visor .rodape{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#161b22;border-top:1px solid var(--borda);font-size:13px;color:var(--fraco)}
+.visor .rodape button{background:#222a33;color:var(--texto);border:0;border-radius:10px;width:44px;height:40px;font-size:20px;cursor:pointer}
+.visor .msg{color:var(--fraco);padding:40px 20px;text-align:center}
 .velho{margin-top:6px;padding:6px 8px;border-radius:8px;background:#3a2a05;color:#ffd659;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .velho button{background:var(--amarelo);color:#101418;border:0;border-radius:7px;padding:5px 9px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 nav svg{width:24px;height:24px}
@@ -407,10 +417,11 @@ function trocarItem(velho, novo) {
 }
 function ligarCartoes(lista) {
   const achar = id => lista.find(x => x.id === id);
-  document.querySelectorAll('[data-abrir]').forEach(a => a.addEventListener('click', () => {
+  document.querySelectorAll('[data-abrir]').forEach(a => a.addEventListener('click', ev => {
     const it = achar(a.dataset.abrir); if (!it) return;
     recentes = [{ ...it, trecho: undefined, quando: Date.now() }, ...recentes.filter(r => r.id !== it.id)].slice(0, 30); guardar('px_rec', recentes);
-    setTimeout(() => salvarNoCelular(it), 1500);
+    const noVisor = ehPdf(it) && a.classList.contains('prim');
+    if (noVisor) { ev.preventDefault(); abrirVisor(it); } else setTimeout(() => salvarNoCelular(it), 1500);
     if (E.aba === 'conversa') { const m = [...conversa].reverse().find(x => (x.itens || []).some(y => y.id === it.id)); if (m && m.termo && m.itens.length > 1) api('api/escolha', { method: 'POST', body: JSON.stringify({ termo: m.termo, id: it.id }) }).catch(() => {}); }
   }));
   document.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => {
@@ -442,7 +453,7 @@ function ligarCartoes(lista) {
     caixa.querySelector('[data-ok]').onclick = salvar;
     inp.onkeydown = e => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') caixa.remove(); };
   });
-  document.querySelectorAll('[data-salvo]').forEach(b => b.onclick = () => { const it = achar(b.dataset.salvo); if (it) abrirSalvo(it); });
+  document.querySelectorAll('[data-salvo]').forEach(b => b.onclick = () => { const it = achar(b.dataset.salvo); if (it) (ehPdf(it) ? abrirVisor(it) : abrirSalvo(it)); });
   document.querySelectorAll('[data-comp]').forEach(b => b.onclick = async () => {
     const it = achar(b.dataset.comp); if (!it) return;
     try {
@@ -509,6 +520,107 @@ function escolher(l, i) {
 }
 function falaRobo(msg) { conversa.push({ de: 'robo', hora: horaAgora(), ...msg }); salvarConversa(); E.digitando = false; if (E.aba === 'conversa') desenhar(); }
 function ultimaLista() { for (let i = conversa.length - 1; i >= 0; i--) if (conversa[i].de === 'robo' && (conversa[i].itens || []).length > 1) return conversa[i]; return null; }
+
+// ---------- Visualizador de PDF (abre dentro do app, com zoom) ----------
+let pdfjs = null;
+async function carregarPdfjs() {
+  if (pdfjs) return pdfjs;
+  pdfjs = await import(new URL('pdf/pdf.min.js', location.href).href);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdf/pdf.worker.min.js', location.href).href;
+  return pdfjs;
+}
+// deixa o visualizador pronto para funcionar sem internet
+setTimeout(() => { if (navigator.onLine) ['pdf/pdf.min.js', 'pdf/pdf.worker.min.js'].forEach(f => fetch(f).catch(() => {})); }, 15000);
+const ehPdf = it => /\.pdf$/i.test(it.nome || '') || it.ext === 'pdf';
+async function abrirVisor(it) {
+  history.pushState({ visor: 1 }, '');
+  document.body.insertAdjacentHTML('beforeend', `<div class="visor" id="visor"><div class="barra">
+      <button id="vFechar" aria-label="Voltar">←</button><div class="t">${esc(it.nome)}</div>
+      ${E.offline ? '' : `<a href="${urlArquivo(it, 1)}" aria-label="Baixar">${I.baixar}</a>`}<button id="vEnviar" aria-label="Enviar">${I.compartilhar}</button></div>
+    <div class="folhas" id="vFolhas"><div class="dentro" id="vDentro"><div class="msg">Abrindo…</div></div></div>
+    <div class="rodape"><button id="vMenos" aria-label="Diminuir">−</button><span id="vInfo">100%</span><button id="vMais" aria-label="Aumentar">+</button><button id="vLargura" aria-label="Caber na tela" style="width:auto;padding:0 12px;font-size:13px">Caber</button></div></div>`);
+  const v = $('#visor'), folhas = $('#vFolhas'), dentro = $('#vDentro');
+  let doc = null, zoom = 1, paginas = [], vivo = true;
+  const fechar = () => { vivo = false; try { doc && doc.destroy(); } catch {} v.remove(); window.removeEventListener('popstate', aoVoltar); };
+  const aoVoltar = () => fechar();
+  window.addEventListener('popstate', aoVoltar);
+  $('#vFechar').onclick = () => history.back();
+  $('#vEnviar').onclick = () => { const b = document.querySelector(`[data-comp="${it.id}"]`); if (b) b.click(); else toast('Use o botão Enviar no cartão do projeto.'); };
+  try {
+    let blob = await blobSalvo(it.id);
+    if (!blob) {
+      if (E.offline) throw new Error('Este projeto não está salvo no celular.');
+      const r = await fetch(urlArquivo(it), { cache: 'no-store' });
+      if (!r.ok) throw new Error('Não consegui baixar o projeto.');
+      blob = await r.blob();
+      guardarBlob(it, blob);
+    }
+    const lib = await carregarPdfjs();
+    doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+    if (!vivo) return;
+    dentro.innerHTML = '';
+    for (let n = 1; n <= doc.numPages; n++) {
+      const pg = await doc.getPage(n); const vp = pg.getViewport({ scale: 1 });
+      const c = document.createElement('canvas'); dentro.appendChild(c);
+      paginas.push({ pg, vp, c, feito: 0 });
+    }
+    const larguraTela = () => folhas.clientWidth - 16;
+    const desenhar = async () => {
+      $('#vInfo').textContent = Math.round(zoom * 100) + '%';
+      for (const P of paginas) {
+        const cssW = larguraTela() * zoom, esc1 = cssW / P.vp.width;
+        P.c.style.width = cssW + 'px'; P.c.style.height = (P.vp.height * esc1) + 'px';
+        // resolução: até ~4000 px de largura (prancha A1 legível no zoom)
+        const res = Math.min(cssW * (window.devicePixelRatio || 1), 4096) / P.vp.width;
+        if (Math.abs(P.feito - res) / res < 0.15) continue;
+        P.feito = res;
+        const view = P.pg.getViewport({ scale: res });
+        const tmp = document.createElement('canvas'); tmp.width = Math.floor(view.width); tmp.height = Math.floor(view.height);
+        try { await P.pg.render({ canvasContext: tmp.getContext('2d'), viewport: view }).promise; } catch { continue; }
+        if (!vivo) return;
+        P.c.width = tmp.width; P.c.height = tmp.height; P.c.getContext('2d').drawImage(tmp, 0, 0);
+      }
+    };
+    const mudarZoom = (z, cx, cy) => {
+      const antes = zoom; zoom = Math.max(1, Math.min(8, z));
+      const fx = cx == null ? folhas.clientWidth / 2 : cx, fy = cy == null ? folhas.clientHeight / 2 : cy;
+      const sx = (folhas.scrollLeft + fx) * zoom / antes - fx, sy = (folhas.scrollTop + fy) * zoom / antes - fy;
+      clearTimeout(mudarZoom.t); mudarZoom.t = setTimeout(desenhar, 120);
+      for (const P of paginas) { const cssW = larguraTela() * zoom; P.c.style.width = cssW + 'px'; P.c.style.height = (P.vp.height * cssW / P.vp.width) + 'px'; }
+      folhas.scrollLeft = sx; folhas.scrollTop = sy; $('#vInfo').textContent = Math.round(zoom * 100) + '%';
+    };
+    $('#vMais').onclick = () => mudarZoom(zoom * 1.6);
+    $('#vMenos').onclick = () => mudarZoom(zoom / 1.6);
+    $('#vLargura').onclick = () => mudarZoom(1);
+    // pinça com dois dedos e toque duplo
+    let pin = null, ultimoToque = 0;
+    folhas.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) { const [a, b] = e.touches; pin = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom }; }
+      else if (e.touches.length === 1) { const agora = Date.now(); if (agora - ultimoToque < 300) { const r = folhas.getBoundingClientRect(); mudarZoom(zoom > 1.5 ? 1 : 3, e.touches[0].clientX - r.left, e.touches[0].clientY - r.top); } ultimoToque = agora; }
+    }, { passive: true });
+    folhas.addEventListener('touchmove', e => {
+      if (!pin || e.touches.length !== 2) return; e.preventDefault();
+      const [a, b] = e.touches, r = folhas.getBoundingClientRect();
+      mudarZoom(pin.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pin.d, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+    }, { passive: false });
+    folhas.addEventListener('touchend', e => { if (e.touches.length < 2) pin = null; });
+    folhas.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); const r = folhas.getBoundingClientRect(); mudarZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    await desenhar();
+    $('#vInfo').textContent = `${doc.numPages > 1 ? doc.numPages + ' folhas · ' : ''}100% · dois dedos para zoom`;
+  } catch (e) {
+    if (vivo) dentro.innerHTML = `<div class="msg">⚠️ ${esc(e.message || 'Não consegui abrir este PDF.')}<br><br>${E.offline ? '' : `<a class="acao prim" href="${urlArquivo(it)}" target="_blank" rel="noopener">Abrir de outro jeito</a>`}</div>`;
+  }
+}
+// guarda no celular o arquivo que já foi baixado (sem baixar de novo)
+async function guardarBlob(it, blob) {
+  if (!('caches' in window) || estaSalvo(it.id) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
+  if ((blob.size || 0) > MAX_MB_SALVAR * 1e6) return;
+  try {
+    await (await caches.open(CX_ARQ)).put(chaveArq(it.id), new Response(blob, { headers: { 'Content-Type': blob.type || tipoExt(it.ext) } }));
+    salvos[it.id] = { nome: it.nome, ext: it.ext, pasta: it.pasta, tamanho: blob.size, quando: Date.now() };
+    await limparSalvos(); guardar('px_salvos', salvos);
+  } catch {}
+}
 
 // ---------- Código falado ----------
 // "agá zero sete zero quinze" -> "h07015" ; "caixa coletora cx um" -> "caixa coletora cx 1"
@@ -769,7 +881,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612100745';
+const VERSAO = '202612100800';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }

@@ -1,5 +1,5 @@
 // PRANCHEX: guarda a tela do app e os projetos já abertos para funcionar sem internet
-const CACHE = 'pranchex-v4';
+const CACHE = 'pranchex-v5';
 const TELA = ['./', 'index.html', 'manifest.webmanifest', 'icone.svg', 'icone-192.png', 'icone-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(TELA)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== 'pranchex-arquivos').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
