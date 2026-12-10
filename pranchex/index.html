@@ -123,6 +123,7 @@ h2{font-size:16px;margin:18px 2px 10px;color:var(--fraco);font-weight:600;text-t
 const LOGO = '<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#f5c400"/><path d="M18 46V18h15a9 9 0 0 1 0 18H18" fill="none" stroke="#101418" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const I = {
   busca: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   estrela: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.5 6.4 20.4l1.1-6.3L3 9.7l6.2-.9z"/></svg>',
   relogio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -341,6 +342,7 @@ function principal() {
   <div class="compositor" id="compositor"><form id="fc">
     <label for="msg" style="display:none">Mensagem</label>
     <input id="msg" placeholder="Mensagem (ex.: h07 015)" autocomplete="off" enterkeyhint="send">
+    ${VOZ ? `<button class="btn sec" type="button" id="voz" aria-label="Falar o que procura" style="border-radius:50%">${I.mic}</button>` : ''}
     <button class="btn sec" type="button" id="foto" aria-label="Foto do carimbo (câmera ou galeria)" style="border-radius:50%">${I.camera}</button>
     <button class="btn" aria-label="Enviar">${I.enviar}</button>
   </form></div>
@@ -352,6 +354,7 @@ function principal() {
   </div></nav>`;
   $('#fc').onsubmit = ev => { ev.preventDefault(); const t = $('#msg').value.trim(); $('#msg').value = ''; if (t) mandar(t); };
   $('#foto').onclick = () => $('#camera').click();
+  if ($('#voz')) $('#voz').onclick = ouvir;
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => { E.aba = b.dataset.aba; desenhar(); });
   if (!conversa.length) {
     conversa.push({ de: 'robo', hora: horaAgora(), texto: `Olá${E.eu && E.eu.nome && E.eu.id !== 'computador' ? ', ' + E.eu.nome.split(' ')[0] : ''}! 👷 Eu acho os projetos da obra para você.\n\nMande o nome ou número (ex.: <b>h07 015</b>), uma palavra (ex.: <b>caixa coletora</b>) ou uma <b>foto do carimbo</b> pela câmera.`, chips: ['h07 015', 'drenagem', 'ajuda'] });
@@ -507,6 +510,45 @@ function escolher(l, i) {
 function falaRobo(msg) { conversa.push({ de: 'robo', hora: horaAgora(), ...msg }); salvarConversa(); E.digitando = false; if (E.aba === 'conversa') desenhar(); }
 function ultimaLista() { for (let i = conversa.length - 1; i >= 0; i--) if (conversa[i].de === 'robo' && (conversa[i].itens || []).length > 1) return conversa[i]; return null; }
 
+// ---------- Código falado ----------
+// "agá zero sete zero quinze" -> "h07015" ; "caixa coletora cx um" -> "caixa coletora cx 1"
+const NUM_FALADO = { zero: '0', um: '1', uma: '1', dois: '2', duas: '2', tres: '3', quatro: '4', cinco: '5', seis: '6', meia: '6', sete: '7', oito: '8', nove: '9',
+  dez: '10', onze: '11', doze: '12', treze: '13', quatorze: '14', catorze: '14', quinze: '15', dezesseis: '16', dezasseis: '16', dezessete: '17', dezoito: '18', dezenove: '19' };
+function codigoFalado(texto) {
+  const pal = String(texto).trim().split(/\s+/);
+  const limpa = w => w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[.,!?;:]+$/, '');
+  const temAga = pal.some(w => ['aga', 'ag'].includes(limpa(w)));
+  const nNum = pal.filter(w => NUM_FALADO[limpa(w)] || /^\d+$/.test(w)).length;
+  if (!temAga && nNum < 2) return texto; // frase normal: não mexe
+  const out = [];
+  for (const w of pal) {
+    const l = limpa(w);
+    if (['traco', 'hifen', 'tracinho', 'menos', 'barra'].includes(l)) continue;
+    if (l === 'aga' || l === 'ag') { out.push('h'); continue; }
+    out.push(NUM_FALADO[l] || w);
+  }
+  // junta letra solta + números e números seguidos: "h 0 7 0 15" -> "h07015"
+  let t = out.join(' ');
+  for (let i = 0; i < 6; i++) t = t.replace(/\b([a-z]|\d+)\s+(?=\d)/gi, (m, a) => a);
+  return t;
+}
+
+// ---------- Falar (botão do microfone, só Android/Chrome) ----------
+const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
+const VOZ = !!Reconhecer && !/iphone|ipad|ipod/i.test(navigator.userAgent);
+let ouvindo = null;
+function ouvir() {
+  const b = $('#voz');
+  if (ouvindo) { try { ouvindo.stop(); } catch {} return; }
+  const r = new Reconhecer(); r.lang = 'pt-BR'; r.interimResults = false; r.maxAlternatives = 1;
+  ouvindo = r; if (b) { b.style.background = 'var(--vermelho)'; b.style.color = '#fff'; }
+  toast('🎤 Pode falar…');
+  r.onresult = e => { const t = (e.results[0] && e.results[0][0] && e.results[0][0].transcript || '').trim(); if (t) mandar(t); };
+  r.onerror = e => { if (e.error === 'not-allowed') toast('Permita o microfone para o PRANCHEX nas configurações do celular.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Não entendi. Tente de novo.'); };
+  r.onend = () => { ouvindo = null; if (b) { b.style.background = ''; b.style.color = ''; } };
+  try { r.start(); } catch { ouvindo = null; }
+}
+
 async function mandar(texto) {
   E.aba = 'conversa';
   conversa.push({ de: 'eu', hora: horaAgora(), texto: esc(texto) }); salvarConversa();
@@ -520,11 +562,13 @@ async function mandar(texto) {
     }
   }
   if (['ajuda', 'menu', 'oi', 'ola', 'olá', 'bom dia', 'boa tarde', 'boa noite'].includes(t)) {
-    return falaRobo({ texto: `Como pedir:\n• nome ou número: <b>h07 015</b>\n• palavra: <b>caixa coletora</b>\n• algo escrito dentro do PDF: <b>liquidos perigosos</b>\n• 📷 foto do carimbo ou da tela do CAD (tire na hora ou escolha da galeria)\n• quando eu mandar uma lista, responda só o <b>número</b>
+    return falaRobo({ texto: `Como pedir:\n• nome ou número: <b>h07 015</b>\n• palavra: <b>caixa coletora</b>\n• algo escrito dentro do PDF: <b>liquidos perigosos</b>\n• 📷 foto do carimbo ou da tela do CAD (tire na hora ou escolha da galeria)\n• 🎤 falando: toque no microfone (ou no do teclado) e diga, ex.: <b>agá zero sete zero quinze</b>\n• quando eu mandar uma lista, responda só o <b>número</b>
 • <b>revisões</b>: o que mudou nos últimos 30 dias`, chips: ['h07 015', 'drenagem', 'revisões'] });
   }
   if (['revisoes', 'revisões', 'revisao', 'revisão', 'revisões novas'].includes(t)) { E.digitando = false; return listarRevisoes(); }
   if (t === 'limpar') { conversa = []; salvarConversa(); E.digitando = false; return principal(); }
+  const falado = codigoFalado(texto);
+  if (falado !== texto) texto = falado;
   if (E.offline) return respostaSalvos(texto);
   try {
     const r = await api('api/buscar?q=' + encodeURIComponent(texto));
@@ -725,7 +769,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612100730';
+const VERSAO = '202612100745';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
