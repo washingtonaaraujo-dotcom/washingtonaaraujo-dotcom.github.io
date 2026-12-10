@@ -55,6 +55,17 @@ nav .abas{display:flex;max-width:860px;width:100%}
 nav button{flex:1;height:64px;border:0;background:none;color:var(--fraco);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;cursor:pointer}
 nav button.on{color:var(--amarelo)}
 nav button{position:relative}.bolinha{position:absolute;top:8px;left:calc(50% + 6px);background:var(--vermelho);color:#fff;border-radius:9px;font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 4px;font-weight:700}
+.hist{display:flex;flex-direction:column;gap:0;border:1px solid var(--borda);border-radius:12px;overflow:hidden}
+.hist .h{padding:10px 12px;border-bottom:1px solid var(--borda);font-size:14px}
+.hist .h:last-child{border-bottom:0}
+.hist .h small{display:block;color:var(--fraco);font-size:12px;margin-top:2px}
+.hist .h .ant{color:#ffd659}
+#buscaHist{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--borda);background:#161b22;color:var(--texto);font-size:15px;margin-bottom:8px}
+.renomear{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.renomear .linha{display:flex;align-items:center;gap:4px}
+.renomear input{flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid var(--amarelo);background:#161b22;color:var(--texto);font-size:15px}
+.renomear .ext{color:var(--fraco);font-size:14px}
+.renomear .bts{display:flex;gap:6px}
 .velho{margin-top:6px;padding:6px 8px;border-radius:8px;background:#3a2a05;color:#ffd659;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .velho button{background:var(--amarelo);color:#101418;border:0;border-radius:7px;padding:5px 9px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 nav svg{width:24px;height:24px}
@@ -183,7 +194,7 @@ async function salvarNoCelular(it) {
   if ((it.tamanho || 0) > MAX_MB_SALVAR * 1e6) return;
   salvando.add(it.id);
   try {
-    const r = await fetch(urlArquivo(it), { cache: 'no-store' }); if (!r.ok) return;
+    const r = await fetch(urlArquivo(it) + '&bg=1', { cache: 'no-store' }); if (!r.ok) return;
     const blob = await r.blob();
     const c = await caches.open(CX_ARQ);
     await c.put(chaveArq(it.id), new Response(blob, { headers: { 'Content-Type': blob.type || tipoExt(it.ext) } }));
@@ -374,9 +385,22 @@ function cartao(it, extra = {}) {
         : '<span style="font-size:13px;color:var(--fraco)">Precisa do computador da obra ligado</span>')
       : `<a class="acao prim" href="${urlArquivo(it)}" target="_blank" rel="noopener" data-abrir="${it.id}">${I.abrir}Abrir</a>
         <button class="acao" data-comp="${it.id}">${I.compartilhar}Enviar</button>
-        <a class="acao" href="${urlArquivo(it, 1)}" data-abrir="${it.id}" aria-label="Baixar">${I.baixar}</a>`}
+        <a class="acao" href="${urlArquivo(it, 1)}" data-abrir="${it.id}" aria-label="Baixar">${I.baixar}</a>
+        ${E.eu && E.eu.editor ? `<button class="acao" data-ren="${it.id}" aria-label="Mudar o nome">✏️</button>` : ''}`}
       </div>
     </div></div>`;
+}
+// Depois de mudar o nome: troca o arquivo em todo lugar do app (conversa, favoritos, recentes, salvos)
+function trocarItem(velho, novo) {
+  const t = x => x && x.id === velho.id ? { ...x, ...novo } : x;
+  for (const m of conversa) if (m.itens) m.itens = m.itens.map(t);
+  salvarConversa();
+  favoritos = favoritos.map(t); guardar('px_fav', favoritos);
+  recentes = recentes.map(t); guardar('px_rec', recentes);
+  if (salvos[velho.id] && velho.id !== novo.id) {
+    salvos[novo.id] = { ...salvos[velho.id], nome: novo.nome }; delete salvos[velho.id]; guardar('px_salvos', salvos);
+    caches.open(CX_ARQ).then(async c => { const r = await c.match(chaveArq(velho.id)); if (r) { await c.put(chaveArq(novo.id), r); await c.delete(chaveArq(velho.id)); } }).catch(() => {});
+  }
 }
 function ligarCartoes(lista) {
   const achar = id => lista.find(x => x.id === id);
@@ -394,6 +418,27 @@ function ligarCartoes(lista) {
     if (!tem) salvarNoCelular(it); else limparSalvos().then(() => guardar('px_salvos', salvos));
   });
   document.querySelectorAll('[data-nova]').forEach(b => b.onclick = () => { const n = novasMostradas[b.dataset.nova]; if (!n) return; E.aba = 'conversa'; falaRobo({ texto: `Esta é a revisão mais nova (<b>rev ${esc(n.rev || '')}</b>) 👇`, itens: [n] }); });
+  document.querySelectorAll('[data-ren]').forEach(b => b.onclick = () => {
+    const it = achar(b.dataset.ren); if (!it) return;
+    const info = b.closest('.info'); if (!info || info.querySelector('.renomear')) return;
+    const ext = (it.nome.match(/\.[^.]+$/) || [''])[0];
+    const base = ext ? it.nome.slice(0, -ext.length) : it.nome;
+    info.insertAdjacentHTML('beforeend', `<div class="renomear"><div class="linha"><input value="${esc(base)}" aria-label="Novo nome"><span class="ext">${esc(ext)}</span></div>
+      <div class="bts"><button class="acao prim" data-ok>Salvar nome</button><button class="acao" data-x>Cancelar</button></div></div>`);
+    const caixa = info.querySelector('.renomear'), inp = caixa.querySelector('input');
+    inp.focus(); inp.setSelectionRange(base.length, base.length);
+    caixa.querySelector('[data-x]').onclick = () => caixa.remove();
+    const salvar = async () => {
+      const nome = inp.value.trim(); if (!nome || nome === base) return caixa.remove();
+      caixa.querySelector('[data-ok]').disabled = true;
+      try {
+        const r = await api('api/renomear', { method: 'POST', body: JSON.stringify({ id: it.id, nome }) });
+        trocarItem(it, r.item); toast('Nome alterado ✓'); desenhar();
+      } catch (e) { toast(e.message); caixa.querySelector('[data-ok]').disabled = false; }
+    };
+    caixa.querySelector('[data-ok]').onclick = salvar;
+    inp.onkeydown = e => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') caixa.remove(); };
+  });
   document.querySelectorAll('[data-salvo]').forEach(b => b.onclick = () => { const it = achar(b.dataset.salvo); if (it) abrirSalvo(it); });
   document.querySelectorAll('[data-comp]').forEach(b => b.onclick = async () => {
     const it = achar(b.dataset.comp); if (!it) return;
@@ -531,9 +576,25 @@ async function desenharEquipe(c) {
       <h2>Pedidos de acesso</h2>
       ${pend.length ? `<div class="lista">${pend.map(p => pessoa(p)).join('')}</div>` : '<div class="aviso">Ninguém esperando.</div>'}
       <h2>Equipe liberada</h2><div class="lista">${u.pessoas.filter(p => p.liberado).map(p => pessoa(p)).join('') || '<div class="aviso">Ninguém ainda.</div>'}</div>
+      <h2>Quem abriu o quê</h2>
+      <input id="buscaHist" placeholder="Filtrar por nome da pessoa ou do projeto">
+      <div id="hist"><div class="aviso">Carregando…</div></div>
       <h2>Pedidos que não achei</h2>
       ${a.naoAchados.length ? `<div class="aviso">${a.naoAchados.map(x => esc(x.termo)).join(' · ')}</div>` : '<div class="aviso">Nada por enquanto.</div>'}
       <div class="aviso" style="margin-top:20px">Para alguém usar no celular: ele abre o endereço do app no mesmo Wi-Fi, se cadastra com nome e celular e aparece aqui para você liberar. Um <b>dono</b> também pode liberar pessoas pelo celular.</div>`;
+    const desenharHist = async q => {
+      const h = c.querySelector('#hist'); if (!h) return;
+      try {
+        const r = await api('api/historico' + (q ? '?q=' + encodeURIComponent(q) : ''));
+        if (!r.lista.length) { h.innerHTML = `<div class="aviso">${q ? 'Nada encontrado.' : 'Ninguém abriu projeto ainda. A partir de agora fica tudo registrado aqui.'}</div>`; return; }
+        const ant = r.lista.filter(x => x.antiga).length;
+        h.innerHTML = (ant ? `<div class="velho" style="margin:0 0 8px">⚠️ ${ant} abertura(s) de revisão que já ficou antiga</div>` : '') +
+          `<div class="hist">${r.lista.slice(0, 80).map(x => `<div class="h"><b>${esc(x.quem)}</b> ${x.acao === 'renomeou' ? `✏️ mudou o nome de <i>${esc(x.de)}</i> para` : x.baixou ? 'baixou' : 'abriu'} ${esc(x.arquivo)}
+            <small>${new Date(x.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${x.rev ? ' · rev ' + esc(x.rev) : ''}${x.antiga ? ` · <span class="ant">⚠️ antiga, hoje é rev ${esc(x.antiga)}</span>` : ''}</small></div>`).join('')}</div>`;
+      } catch (e) { h.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; }
+    };
+    desenharHist('');
+    let tHist; const bh = c.querySelector('#buscaHist'); if (bh) bh.oninput = () => { clearTimeout(tHist); tHist = setTimeout(() => desenharHist(bh.value.trim()), 300); };
     const cc = c.querySelector('#copiarCanal'); if (cc) cc.onclick = () => { const t = E.info.avisos.split('/').pop(); navigator.clipboard.writeText(t).then(() => toast('Canal copiado: ' + t), () => toast(t)); };
     E.info.pendentes = pend.length; avisarPendentes();
     const cp = c.querySelector('#copiar'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(link).then(() => toast('Link copiado'), () => toast(link)); };
@@ -543,13 +604,13 @@ async function desenharEquipe(c) {
     });
   } catch (e) { c.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; }
 }
-function confirmarDireto(b) { if (b.dataset.certeza) return true; b.dataset.certeza = '1'; b.textContent = 'Confirmar'; return false; }
+function confirmarDireto(b) { if (b.dataset.certeza) return true; b.dataset.certeza = '1'; b.textContent = 'Tocar de novo para confirmar'; toast('Toque de novo para remover. A pessoa perde o acesso e precisa se cadastrar outra vez.'); return false; }
 function pessoa(p) {
   const tel = p.telefone ? p.telefone.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : '';
   return `<div class="pessoa"><div class="info"><div class="nome">${esc(p.nome)}</div>
     <span>${tel ? `<a href="https://wa.me/${esc(p.telefone)}" target="_blank" rel="noopener" style="color:var(--fraco)">${esc(tel)}</a> · ` : ''}código ${esc(p.id)}${p.aparelhoNovo ? ' · <b style="color:var(--amarelo)">aparelho novo</b>' : ''}</span></div>
     ${p.dono ? `<span class="selo ok">Dono</span><button class="acao" data-u="${p.id}" data-acao="dono">Tirar de dono</button>` : p.liberado
-      ? `<span class="selo ok">Liberado</span><button class="acao" data-u="${p.id}" data-acao="dono">Tornar dono</button><button class="acao" data-u="${p.id}" data-acao="bloquear">Bloquear</button>`
+      ? `<span class="selo ok">Liberado${p.editor ? ' · muda nomes' : ''}</span><button class="acao" data-u="${p.id}" data-acao="editor">${p.editor ? 'Tirar: mudar nomes' : 'Deixar mudar nomes'}</button><button class="acao" data-u="${p.id}" data-acao="dono">Tornar dono</button><button class="acao" data-u="${p.id}" data-acao="bloquear">Bloquear</button><button class="acao" data-u="${p.id}" data-acao="apagar" style="color:var(--vermelho)">Remover</button>`
       : `<span class="selo esp">Esperando</span><button class="acao prim" data-u="${p.id}" data-acao="liberar">Liberar</button><button class="acao" data-u="${p.id}" data-acao="apagar">Recusar</button>`}</div>`;
 }
 
@@ -664,7 +725,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612091555';
+const VERSAO = '202612100730';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
