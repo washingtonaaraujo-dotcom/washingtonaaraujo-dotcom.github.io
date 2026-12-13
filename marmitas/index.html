@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site de marmitas</title>
+<meta name="claude:search" content="Site de uma marmitaria com página inicial, cardápio de marmitas e kits, seção sobre nós e carrinho que envia o pedido pelo WhatsApp. Visual vermelho e branco com ilustrações de marmitas. Parecido com um site de delivery de comida caseira.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e8192c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@700&family=Nunito+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141212);--alt:light-dark(#dcdcde,#222020);--ink:light-dark(#151314,#f3efee);--mut:light-dark(#4d4a4b,#bdb6b4);--red:#e8192c;--card:light-dark(#fff,#1c1a1a);--line:light-dark(#e3e1e1,#353131)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Mono",ui-monospace,monospace;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:20px}
+.btn{display:inline-block;background:var(--red);color:#fff;border:0;font:800 16px "Nunito Sans",sans-serif;padding:14px 24px;min-height:44px;cursor:pointer;text-decoration:none;text-transform:uppercase}
+.btn:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+html{scroll-padding-top:80px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:light-dark(#f6f7f7,#1a1818);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:16px;height:72px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:800 20px "Nunito Sans",sans-serif;font-style:italic}
+nav{display:flex;gap:28px;margin-inline:auto}
+nav a{color:var(--ink);text-decoration:none;font:700 14px "IBM Plex Mono",monospace;padding:6px 0;border-bottom:3px solid transparent}
+nav a.on,nav a:hover{border-color:var(--red)}
+.cartbtn{position:relative;background:none;border:0;color:var(--ink);width:44px;height:44px;cursor:pointer}
+.cartbtn b{position:absolute;top:2px;right:0;background:var(--red);color:#fff;font-size:12px;border-radius:9px;min-width:18px;padding:0 4px}
+@media(max-width:640px){nav{gap:14px}nav a{font-size:12px}.logo span{display:none}}
+</style>
+<header><div class="wrap">
+  <a class="logo" href="#inicio"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="#e8192c"/><path d="M10 24h24l-3 9H13z" fill="#fff"/><path d="M14 22c2-6 14-6 16 0" stroke="#fff" stroke-width="3" fill="none"/></svg><span class="nome">Sabor de Casa</span></a>
+  <nav><a href="#inicio" class="on">INÍCIO</a><a href="#cardapio">CARDÁPIO</a><a href="#sobre">SOBRE NÓS</a></nav>
+  <button class="cartbtn" id="abrir" aria-label="Abrir carrinho"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7h14l-1 13H6z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><b id="qtd">0</b></button>
+</div></header>
+
+<style>
+.hero{background:var(--alt)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:24px;min-height:min(560px,80vh);padding-block:40px}
+.hero h1{font-size:clamp(36px,6vw,64px)}
+.hero p{color:var(--mut);max-width:440px;margin:22px 0}
+.selos{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0 0 32px;padding:0;list-style:none;font-weight:600}
+.selos li::before{content:"✓";display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--red);color:#fff;font-size:11px;margin-right:8px}
+.hero svg{width:100%;height:auto}
+.amostra{font-size:13px;color:var(--mut);margin-top:18px}
+@media(max-width:760px){.hero .wrap{grid-template-columns:1fr}.hero .art{order:-1;max-width:420px;margin:auto}}
+</style>
+<section class="hero" id="inicio"><div class="wrap">
+  <div>
+    <h1>Kit Completo de Marmitas</h1>
+    <p>Comida caseira feita no dia, com ingredientes frescos e tempero de verdade. Monte seu pedido e receba em casa.</p>
+    <ul class="selos"><li>Alimentos frescos</li><li>Feito no dia</li><li>Entrega rápida</li></ul>
+    <a class="btn" href="#cardapio">Ver cardápio</a>
+    <div class="amostra">Nome, pratos e preços são de exemplo.</div>
+  </div>
+  <div class="art"><svg viewBox="0 0 520 400" role="img" aria-label="Marmita com arroz, feijão, frango e salada">
+    <g stroke="#3d8a2f" stroke-width="5" stroke-linecap="round"><path d="M30 330l90-40M40 300l70-10M60 350l60-50M470 320l-80-40M490 290l-90-5M460 360l-70-60M250 60l20-40M270 62l40-30M240 58l-20-35"/></g>
+    <ellipse cx="260" cy="335" rx="215" ry="28" fill="#000" opacity=".12"/>
+    <rect x="60" y="110" width="400" height="220" rx="28" fill="#f4f1ec" stroke="#c9c3ba" stroke-width="6"/>
+    <rect x="78" y="128" width="200" height="184" rx="16" fill="#fffdf7"/>
+    <g fill="#fff" stroke="#e7e1d3" stroke-width="2"><ellipse cx="110" cy="160" rx="12" ry="6"/><ellipse cx="140" cy="175" rx="12" ry="6"/><ellipse cx="170" cy="155" rx="12" ry="6"/><ellipse cx="200" cy="180" rx="12" ry="6"/><ellipse cx="235" cy="160" rx="12" ry="6"/><ellipse cx="120" cy="205" rx="12" ry="6"/><ellipse cx="160" cy="215" rx="12" ry="6"/><ellipse cx="205" cy="225" rx="12" ry="6"/><ellipse cx="245" cy="205" rx="12" ry="6"/><ellipse cx="130" cy="255" rx="12" ry="6"/><ellipse cx="175" cy="265" rx="12" ry="6"/><ellipse cx="225" cy="270" rx="12" ry="6"/><ellipse cx="250" cy="245" rx="12" ry="6"/><ellipse cx="105" cy="285" rx="12" ry="6"/></g>
+    <rect x="292" y="128" width="150" height="88" rx="16" fill="#5a2e1c"/>
+    <g fill="#7a412a"><circle cx="320" cy="155" r="9"/><circle cx="345" cy="170" r="9"/><circle cx="375" cy="150" r="9"/><circle cx="405" cy="172" r="9"/><circle cx="330" cy="192" r="9"/><circle cx="390" cy="195" r="9"/><circle cx="420" cy="145" r="8"/></g>
+    <rect x="292" y="226" width="150" height="86" rx="16" fill="#fff7e6"/>
+    <path d="M305 280c10-40 60-55 95-35 25 14 35 40 25 55-30 10-95 8-120-20z" fill="#c8621f"/>
+    <path d="M318 270c20-25 60-30 85-15" stroke="#8d3a10" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <g fill="#5d9c2f"><circle cx="420" cy="250" r="10"/><circle cx="432" cy="262" r="8"/></g>
+    <circle cx="300" cy="300" r="8" fill="#e8192c"/><circle cx="318" cy="306" r="7" fill="#e8192c"/>
+  </svg></div>
+</div></section>
+
+<style>
+.sec{padding-block:72px}
+.sec h2{font-size:clamp(30px,4.5vw,44px);margin-bottom:10px}
+.sec .sub{color:var(--mut);margin:0 0 32px;max-width:620px}
+.abas{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px}
+.abas button{border:2px solid var(--ink);background:none;color:var(--ink);font:700 15px "Nunito Sans",sans-serif;padding:8px 18px;min-height:44px;cursor:pointer}
+.abas button.on{background:var(--ink);color:var(--bg)}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px}
+.prato{background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column}
+.prato .img{background:var(--alt);aspect-ratio:4/3;display:grid;place-items:center}
+.prato .img svg{width:80%}
+.prato .txt{padding:18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.prato h3{font-size:19px}
+.prato p{margin:0;color:var(--mut);font-size:15px;flex:1}
+.prato .fim{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.preco{font:800 22px "Nunito Sans",sans-serif;color:var(--red)}
+.prato .btn{padding:10px 16px;font-size:14px}
+</style>
+<section class="sec" id="cardapio"><div class="wrap">
+  <h2>Cardápio</h2>
+  <p class="sub">Escolha as marmitas, coloque no carrinho e envie o pedido pelo WhatsApp. Pratos e preços de exemplo.</p>
+  <div class="abas" id="abas"></div>
+  <div class="grade" id="grade"></div>
+</div></section>
+
+<style>
+.sobre{background:var(--red);color:#fff}
+.sobre .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
+.sobre h2{color:#fff}
+.sobre p{max-width:560px}
+.passos{display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.passos li{background:rgba(255,255,255,.12);padding:18px 20px;font-weight:600}
+.passos b{display:block;font:700 20px "IBM Plex Mono",monospace;margin-bottom:4px}
+@media(max-width:760px){.sobre .wrap{grid-template-columns:1fr}}
+</style>
+<section class="sec sobre" id="sobre"><div class="wrap">
+  <div>
+    <h2>Sobre nós</h2>
+    <p>Somos uma cozinha de família que prepara comida caseira todos os dias: arroz soltinho, feijão temperado, carnes bem feitas e salada fresca. Nossas marmitas são pensadas para quem trabalha e quer comer bem sem perder tempo.</p>
+    <p>Texto de exemplo: troque pela história do seu negócio.</p>
+  </div>
+  <ol class="passos">
+    <li><b>Escolha</b>Monte seu pedido no cardápio, avulso ou em kit.</li>
+    <li><b>Envie</b>O pedido vai pronto para o nosso WhatsApp.</li>
+    <li><b>Receba</b>Confirmamos o horário e entregamos na sua porta.</li>
+  </ol>
+</div></section>
+
+<style>
+footer{background:light-dark(#151314,#0c0b0b);color:#e9e4e3;padding-block:40px;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px}
+footer a{color:#fff}
+</style>
+<footer><div class="wrap">
+  <div><strong class="nome">Sabor de Casa</strong><br>Comida caseira por encomenda</div>
+  <div>Pedidos pelo WhatsApp: <span class="zap">(00) 00000-0000</span></div>
+</div></footer>
+
+<style>
+.fundo{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:none}
+.fundo.on{display:block}
+aside{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:var(--bg);z-index:10;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column}
+aside.on{transform:none}
+aside .top{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
+aside h2{font-size:24px}
+.fechar{background:none;border:0;color:var(--ink);font-size:28px;width:44px;height:44px;cursor:pointer}
+.itens{flex:1;overflow:auto;padding:10px 20px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item .q{display:flex;align-items:center;gap:6px}
+.item .q button{width:36px;height:36px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+.vazio{color:var(--mut);padding:30px 0}
+.fecha{padding:16px 20px;border-top:1px solid var(--line);display:grid;gap:10px}
+.fecha label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.fecha input{font:16px "Nunito Sans",sans-serif;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.total{display:flex;justify-content:space-between;font:800 20px "Nunito Sans",sans-serif}
+.fecha .btn{text-align:center}
+.aviso{font-size:13px;color:var(--mut)}
+</style>
+<div class="fundo" id="fundo"></div>
+<aside id="carrinho" aria-label="Carrinho">
+  <div class="top"><h2>Seu pedido</h2><button class="fechar" id="fechar" aria-label="Fechar">×</button></div>
+  <div class="itens" id="itens"></div>
+  <form class="fecha" id="form">
+    <div class="total"><span>Total</span><span id="total">R$ 0,00</span></div>
+    <label>Seu nome<input id="cli" autocomplete="name"></label>
+    <label>Endereço de entrega<input id="end" autocomplete="street-address"></label>
+    <a class="btn" id="enviar" href="#" target="_blank" rel="noopener">Enviar pedido pelo WhatsApp</a>
+    <div class="aviso">Abre o WhatsApp com o pedido escrito. Número: <span class="zap">(00) 00000-0000</span></div>
+  </form>
+</aside>
+
+<script>
+{
+// ===== TROQUE AQUI: nome, WhatsApp (só números, com 55 e DDD) e pratos =====
+const NOME = "Sabor de Casa";
+const WHATSAPP = "5500000000000";
+const ZAP_TEXTO = "(00) 00000-0000";
+const PRATOS = [
+  {cat:"Marmitas",nome:"Frango grelhado",desc:"Arroz, feijão, filé de frango grelhado e salada.",preco:22,cor:"#d9822b"},
+  {cat:"Marmitas",nome:"Carne de panela",desc:"Arroz, feijão, carne de panela com batata e couve.",preco:26,cor:"#7a3218"},
+  {cat:"Marmitas",nome:"Strogonoff de frango",desc:"Arroz, strogonoff cremoso, batata palha e salada.",preco:24,cor:"#e0a15a"},
+  {cat:"Marmitas",nome:"Feijoada",desc:"Feijoada completa, arroz, couve, farofa e laranja.",preco:28,cor:"#3b1f17"},
+  {cat:"Fitness",nome:"Frango com legumes",desc:"Arroz integral, frango desfiado e legumes no vapor.",preco:25,cor:"#e7b779"},
+  {cat:"Fitness",nome:"Tilápia e purê",desc:"Filé de tilápia, purê de abóbora e brócolis.",preco:29,cor:"#f2e2c4"},
+  {cat:"Kits",nome:"Kit semana (5 marmitas)",desc:"5 marmitas variadas para a semana toda.",preco:110,cor:"#c8621f"},
+  {cat:"Kits",nome:"Kit família (10 marmitas)",desc:"10 marmitas variadas, ideal para congelar.",preco:210,cor:"#a34a1a"}
+];
+// ==========================================================================
+
+document.querySelectorAll('.nome').forEach(e=>e.textContent=NOME);
+document.querySelectorAll('.zap').forEach(e=>e.textContent=ZAP_TEXTO);
+
+const real = v => "R$ " + v.toFixed(2).replace(".", ",");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const desenho = cor => `<svg viewBox="0 0 200 130" aria-hidden="true"><rect x="10" y="15" width="180" height="105" rx="14" fill="#f4f1ec" stroke="#c9c3ba" stroke-width="4"/><rect x="20" y="25" width="90" height="85" rx="9" fill="#fffdf7"/><g fill="#fff" stroke="#e5dfd2"><ellipse cx="40" cy="45" rx="7" ry="4"/><ellipse cx="65" cy="55" rx="7" ry="4"/><ellipse cx="90" cy="42" rx="7" ry="4"/><ellipse cx="45" cy="75" rx="7" ry="4"/><ellipse cx="80" cy="85" rx="7" ry="4"/><ellipse cx="55" cy="98" rx="7" ry="4"/></g><rect x="118" y="25" width="62" height="40" rx="9" fill="#5a2e1c"/><rect x="118" y="70" width="62" height="40" rx="9" fill="#fff7e6"/><ellipse cx="146" cy="92" rx="24" ry="13" fill="${cor}"/><circle cx="170" cy="80" r="6" fill="#5d9c2f"/></svg>`;
+
+const cats = ["Todos", ...new Set(PRATOS.map(p=>p.cat))];
+let atual = "Todos";
+const carrinho = {};
+const abas = document.getElementById('abas'), grade = document.getElementById('grade');
+
+function mostrarAbas(){
+  abas.innerHTML = cats.map(c=>`<button data-c="${esc(c)}" class="${c===atual?'on':''}">${esc(c)}</button>`).join('');
+}
+function mostrarPratos(){
+  grade.innerHTML = PRATOS.map((p,i)=>({p,i})).filter(({p})=>atual==="Todos"||p.cat===atual).map(({p,i})=>`
+    <article class="prato"><div class="img">${desenho(p.cor)}</div><div class="txt">
+      <h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p>
+      <div class="fim"><span class="preco">${real(p.preco)}</span><button class="btn" data-i="${i}">Adicionar</button></div>
+    </div></article>`).join('');
+}
+abas.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;atual=b.dataset.c;mostrarAbas();mostrarPratos()});
+grade.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;carrinho[b.dataset.i]=(carrinho[b.dataset.i]||0)+1;atualizar();b.textContent="Adicionado ✓";setTimeout(()=>b.textContent="Adicionar",900)});
+
+const itens = document.getElementById('itens');
+function mensagem(){
+  const linhas = Object.entries(carrinho).map(([i,q])=>`${q}x ${PRATOS[i].nome} - ${real(PRATOS[i].preco*q)}`);
+  const tot = Object.entries(carrinho).reduce((s,[i,q])=>s+PRATOS[i].preco*q,0);
+  const cli = document.getElementById('cli').value.trim(), end = document.getElementById('end').value.trim();
+  return `Olá, ${NOME}! Quero fazer um pedido:\n\n${linhas.join("\n")}\n\nTotal: ${real(tot)}` + (cli?`\nNome: ${cli}`:"") + (end?`\nEndereço: ${end}`:"");
+}
+function atualizar(){
+  const ent = Object.entries(carrinho).filter(([,q])=>q>0);
+  document.getElementById('qtd').textContent = ent.reduce((s,[,q])=>s+q,0);
+  itens.innerHTML = ent.length ? ent.map(([i,q])=>`<div class="item"><div><strong>${esc(PRATOS[i].nome)}</strong><br>${real(PRATOS[i].preco*q)}</div><div class="q"><button data-m="${i}" aria-label="Tirar um">−</button><span>${q}</span><button data-p="${i}" aria-label="Pôr mais um">+</button></div></div>`).join('') : '<div class="vazio">Seu carrinho está vazio. Escolha as marmitas no cardápio.</div>';
+  document.getElementById('total').textContent = real(ent.reduce((s,[i,q])=>s+PRATOS[i].preco*q,0));
+  document.getElementById('enviar').href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(mensagem());
+}
+itens.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)carrinho[b.dataset.p]++;if(b.dataset.m){carrinho[b.dataset.m]--;if(carrinho[b.dataset.m]<=0)delete carrinho[b.dataset.m]}atualizar()});
+document.getElementById('form').addEventListener('input',atualizar);
+document.getElementById('form').addEventListener('submit',e=>e.preventDefault());
+
+const aside = document.getElementById('carrinho'), fundo = document.getElementById('fundo');
+const abrir = v => {aside.classList.toggle('on',v);fundo.classList.toggle('on',v)};
+document.getElementById('abrir').addEventListener('click',()=>abrir(true));
+document.getElementById('fechar').addEventListener('click',()=>abrir(false));
+fundo.addEventListener('click',()=>abrir(false));
+document.addEventListener('keydown',e=>{if(e.key==="Escape")abrir(false)});
+
+const links = document.querySelectorAll('nav a');
+const marcar = () => { let id="inicio"; for (const s of ["inicio","cardapio","sobre"]) { const el=document.getElementById(s); if (el.getBoundingClientRect().top < 120) id=s; } links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==="#"+id)); };
+addEventListener('scroll',marcar,{passive:true});
+
+mostrarAbas(); mostrarPratos(); atualizar();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
