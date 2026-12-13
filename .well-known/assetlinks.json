@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.washingtonaaraujo_dotcom.marmitas",
+        "sha256_cert_fingerprints": ["F0:87:17:02:AF:E7:69:B4:8E:A7:05:D4:39:3C:E8:ED:A2:92:D2:92:05:65:E3:76:92:86:EC:24:44:FC:EC:32"]
+      }
+    }]
