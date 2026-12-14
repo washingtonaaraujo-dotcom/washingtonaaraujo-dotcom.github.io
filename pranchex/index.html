@@ -894,6 +894,7 @@ async function desenharEquipe(c) {
     const [u, a, info] = await Promise.all([api('api/usuarios'), api('api/aprendido'), api('api/eu')]);
     E.info = info;
     const pend = u.pessoas.filter(p => !p.liberado);
+    AREAS_LISTA = u.areas || [];
     const end = (E.info && E.info.enderecos) || {};
     const link = end.fixo || end.internet;
     const msgZap = link ? encodeURIComponent(`Instale o app PRANCHEX dos projetos da obra: abra este link no celular (Chrome no Android, Safari no iPhone), cadastre-se e toque em "Instalar app" ou "Adicionar à Tela de Início": ${link}`) : '';
@@ -906,6 +907,9 @@ async function desenharEquipe(c) {
         <a class="acao prim" href="${esc(E.info.avisos)}" target="_blank" rel="noopener">Ativar avisos</a><button class="acao" id="copiarCanal">Copiar canal</button></div>` : ''}
       <h2>Pedidos de acesso</h2>
       ${pend.length ? `<div class="lista">${pend.map(p => pessoa(p)).join('')}</div>` : '<div class="aviso">Ninguém esperando.</div>'}
+      ${u.porArea ? `<h2>Áreas</h2><div class="aviso">Arquivos por área: ${Object.entries(u.porArea).map(([a, n]) => `<b>${esc(a)}</b> ${n}`).join(' · ')}<br>
+        Toque nas áreas de cada pessoa para escolher o que ela vê. <b>Todas</b> = vê tudo.<br>
+        Para corrigir a área de um arquivo, coloque-o numa pasta com o nome da área (ex.: <b>projetos › Elétrica</b>).</div>` : ''}
       <h2>Equipe liberada</h2><div class="lista">${u.pessoas.filter(p => p.liberado).map(p => pessoa(p)).join('') || '<div class="aviso">Ninguém ainda.</div>'}</div>
       <h2>Quem abriu o quê</h2>
       <input id="buscaHist" placeholder="Filtrar por nome da pessoa ou do projeto">
@@ -929,6 +933,12 @@ async function desenharEquipe(c) {
     const cc = c.querySelector('#copiarCanal'); if (cc) cc.onclick = () => { const t = E.info.avisos.split('/').pop(); navigator.clipboard.writeText(t).then(() => toast('Canal copiado: ' + t), () => toast(t)); };
     E.info.pendentes = pend.length; avisarPendentes();
     const cp = c.querySelector('#copiar'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(link).then(() => toast('Link copiado'), () => toast(link)); };
+    c.querySelectorAll('[data-area]').forEach(b => b.onclick = async () => {
+      const p = u.pessoas.find(x => x.id === b.dataset.pessoa); if (!p) return;
+      let lista = b.dataset.area === '*' ? null : (p.areas ? [...p.areas] : []);
+      if (lista) { const a = b.dataset.area; lista = lista.includes(a) ? lista.filter(x => x !== a) : [...lista, a]; if (!lista.length) lista = null; }
+      try { await api(`api/usuarios/${p.id}/areas`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ areas: lista }) }); toast(lista ? `${p.nome.split(' ')[0]} vê: ${lista.join(', ')}` : `${p.nome.split(' ')[0]} vê todas as áreas`); desenharEquipe(c); } catch (e) { toast(e.message); }
+    });
     c.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
       if (b.dataset.acao === 'apagar' && !confirmarDireto(b)) return;
       try { await api(`api/usuarios/${b.dataset.u}/${b.dataset.acao}`, { method: 'POST' }); desenharEquipe(c); } catch (e) { toast(e.message); }
@@ -936,12 +946,18 @@ async function desenharEquipe(c) {
   } catch (e) { c.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; }
 }
 function confirmarDireto(b) { if (b.dataset.certeza) return true; b.dataset.certeza = '1'; b.textContent = 'Tocar de novo para confirmar'; toast('Toque de novo para remover. A pessoa perde o acesso e precisa se cadastrar outra vez.'); return false; }
+let AREAS_LISTA = [];
+function chipsArea(p) {
+  if (!AREAS_LISTA.length) return '';
+  const ch = (rot, val, on) => `<button class="acao" data-area="${esc(val)}" data-pessoa="${esc(p.id)}" style="padding:4px 10px;font-size:12px;${on ? 'background:var(--amarelo);color:#111;border-color:var(--amarelo);font-weight:700' : ''}">${esc(rot)}</button>`;
+  return `<div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center"><span style="font-size:12px;color:var(--fraco)">Vê:</span>${ch('Todas', '*', !p.areas)}${AREAS_LISTA.map(a => ch(a, a, p.areas && p.areas.includes(a))).join('')}</div>`;
+}
 function pessoa(p) {
   const tel = p.telefone ? p.telefone.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : '';
   return `<div class="pessoa"><div class="info"><div class="nome">${esc(p.nome)}</div>
     <span>${tel ? `<a href="https://wa.me/${esc(p.telefone)}" target="_blank" rel="noopener" style="color:var(--fraco)">${esc(tel)}</a> · ` : ''}código ${esc(p.id)}${p.aparelhoNovo ? ' · <b style="color:var(--amarelo)">aparelho novo</b>' : ''}</span></div>
     ${p.dono ? `<span class="selo ok">Dono</span><button class="acao" data-u="${p.id}" data-acao="dono">Tirar de dono</button>` : p.liberado
-      ? `<span class="selo ok">Liberado${p.editor ? ' · muda nomes' : ''}</span><button class="acao" data-u="${p.id}" data-acao="editor">${p.editor ? 'Tirar: mudar nomes' : 'Deixar mudar nomes'}</button><button class="acao" data-u="${p.id}" data-acao="dono">Tornar dono</button><button class="acao" data-u="${p.id}" data-acao="bloquear">Bloquear</button><button class="acao" data-u="${p.id}" data-acao="apagar" style="color:var(--vermelho)">Remover</button>`
+      ? `<span class="selo ok">Liberado${p.editor ? ' · muda nomes' : ''}</span><button class="acao" data-u="${p.id}" data-acao="editor">${p.editor ? 'Tirar: mudar nomes' : 'Deixar mudar nomes'}</button><button class="acao" data-u="${p.id}" data-acao="dono">Tornar dono</button><button class="acao" data-u="${p.id}" data-acao="bloquear">Bloquear</button><button class="acao" data-u="${p.id}" data-acao="apagar" style="color:var(--vermelho)">Remover</button>${chipsArea(p)}`
       : `<span class="selo esp">Esperando</span><button class="acao prim" data-u="${p.id}" data-acao="liberar">Liberar</button><button class="acao" data-u="${p.id}" data-acao="apagar">Recusar</button>`}</div>`;
 }
 
@@ -1062,7 +1078,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612141400b';
+const VERSAO = '202612141420';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
