@@ -693,7 +693,11 @@ async function baixarPasta(pasta, auto, tipo) {
   if (!pastasOff[pasta]) pastasOff[pasta] = { pasta, ids: [], quando: Date.now() };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   baixandoPasta = { pasta, feito: 0, total: ultimas.length }; mostrarProgresso();
-  // baixa 3 de cada vez; se um arquivo falhar, segue com os outros (ele é tentado de novo na próxima conferência)
+  const anterior = pastasOff[pasta] || {};
+  const marcar = incompleto => { pastasOff[pasta] = { pasta, tipo, ids: ultimas.map(it => it.id), quando: anterior.quando || Date.now(), conferido: incompleto ? anterior.conferido : Date.now(), tamanho: ultimas.reduce((t, it) => t + ((salvos[it.id] || {}).tamanho || 0), 0), faltam: ultimas.filter(it => !salvos[it.id]).length, incompleto }; salvarPastasOff(); guardar('px_salvos', salvos); };
+  marcar(true);
+  let trava = null; try { if (navigator.wakeLock) trava = await navigator.wakeLock.request('screen'); } catch {} // não deixa a tela apagar enquanto baixa
+  // baixa 4 de cada vez; se um arquivo falhar, segue com os outros (ele é tentado de novo na próxima conferência)
   const ids = ultimas.map(it => it.id);
   let i = 0, semEspaco = false;
   baixandoPasta.falhas = 0;
@@ -714,14 +718,14 @@ async function baixarPasta(pasta, auto, tipo) {
       const it = ultimas[i++];
       await um(it);
       baixandoPasta.feito++; mostrarProgresso();
-      if (baixandoPasta.feito % 20 === 0) guardar('px_salvos', salvos);
+      if (baixandoPasta.feito % 10 === 0) marcar(true);
     }
   };
-  await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+  await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
   if (semEspaco) mudou.erro = 'O celular está sem espaço. Apague alguma pasta ou libere espaço.';
   else if (baixandoPasta.falhas) mudou.erro = `${baixandoPasta.falhas} arquivo(s) não baixaram${mudou.grandes ? ` (${mudou.grandes} maior(es) que ${MAX_MB_PASTA} MB)` : ''}${mudou.primeiroErro ? ` — ${mudou.primeiroErro}` : ''}. Eu tento de novo na próxima conferência.`;
-  pastasOff[pasta] = { pasta, tipo, ids, quando: pastasOff[pasta].quando, conferido: Date.now(), tamanho: ids.reduce((t, id) => t + ((salvos[id] || {}).tamanho || 0), 0), faltam: ids.filter(id => !salvos[id]).length };
-  salvarPastasOff();
+  try { trava && trava.release(); } catch {}
+  marcar(false);
   const codNovos = new Set(mudou.revisoes.map(it => (separarRev(it.nome) || {}).codigo));
   for (const id of antes) if (!ids.includes(id)) {
     const s2 = salvos[id] && separarRev(salvos[id].nome);
@@ -738,6 +742,17 @@ async function apagarPasta(pasta) {
   for (const id of ids) await tirarDoCelular(id);
   guardar('px_salvos', salvos); desenhar(); toast('Pasta apagada do celular');
 }
+// Pasta que ficou pela metade (saiu do app, tela apagou, caiu a internet): continua de onde parou
+async function continuarPastas() {
+  if (baixandoPasta || E.offline || E.caiu || !E.token) return;
+  const p = Object.values(pastasOff).find(x => x.incompleto);
+  if (!p) return;
+  toast(`Continuando a baixar ${nomePasta(p.pasta)}…`);
+  try { const m = await baixarPasta(p.pasta, false, p.tipo); toast(m.erro || 'Pasta guardada no celular ✓'); guardar('px_sync', Date.now()); } catch {}
+  if (Object.values(pastasOff).some(x => x.incompleto && x.pasta !== p.pasta)) setTimeout(continuarPastas, 2000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(continuarPastas, 1500); });
+
 // Confere tudo que está salvo no celular e atualiza o que mudou (roda sozinho quando tem internet)
 let sincronizando = false;
 async function sincronizar(manual) {
@@ -747,6 +762,7 @@ async function sincronizar(manual) {
   const total = { novos: [], atualizados: 0, revisoes: [], removidos: 0, erro: '' };
   try {
     for (const pasta of Object.keys(pastasOff)) {
+      if (pastasOff[pasta].incompleto) continue;
       const m = await baixarPasta(pasta, true);
       total.novos.push(...m.novos); total.atualizados += m.atualizados; total.revisoes.push(...m.revisoes); total.removidos += m.removidos; if (m.erro) total.erro = m.erro;
     }
@@ -777,7 +793,7 @@ async function sincronizar(manual) {
 }
 async function desenharOffline(c) {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const lista = Object.values(pastasOff).filter(p => p.conferido).sort((a, b) => a.pasta.localeCompare(b.pasta, 'pt-BR'));
+  const lista = Object.values(pastasOff).filter(p => p.conferido || p.incompleto).sort((a, b) => a.pasta.localeCompare(b.pasta, 'pt-BR'));
   const ult = ultimaConferencia(), velho = ult && (lista.length || Object.keys(salvos).length) && diasDesde(ult) >= DIAS_AVISO;
   let usado = ''; try { const est = navigator.storage && await navigator.storage.estimate(); if (est && est.quota) usado = `Espaço usado pelo app: ${tam(est.usage || 0)} de ${tam(est.quota)}`; } catch {}
   c.innerHTML = `<div class="aviso">📥 <b>Usar sem internet.</b> Guarde pastas inteiras (PDF, DWG ou os dois) no celular para abrir na frente de serviço, sem sinal.
@@ -787,7 +803,7 @@ async function desenharOffline(c) {
     ${baixandoPasta ? (() => { const pc = pctPasta(); return `<div class="aviso" id="progPastaAba">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b><div style="display:flex;justify-content:space-between;margin-top:6px"><span>${baixandoPasta.preparando ? 'Preparando a lista de arquivos…' : `${baixandoPasta.feito} de ${baixandoPasta.total} arquivos${baixandoPasta.falhas ? ` · <span style="color:#ffd659">${baixandoPasta.falhas} falharam</span>` : ''}`}</span><b style="color:var(--amarelo);font-size:18px">${pc}%</b></div><div style="height:8px;background:#333;border-radius:4px;margin-top:6px"><div style="height:8px;border-radius:4px;background:var(--amarelo);transition:width .3s;width:${pc}%"></div></div></div>`; })() : ''}
     <div class="lista">${lista.map(p => `<div class="item"><div class="tipo pdf">📁</div><div class="info">
         <div class="cab"><div class="nome">${esc(nomePasta(p.pasta))}</div></div>
-        <div class="pasta"><b>${NOME_TIPO[p.tipo || 'pdf']}</b> · ${(p.ids || []).length - (p.faltam || 0)} arquivo(s)${p.faltam ? ` <span style="color:#ffd659">(faltam ${p.faltam})</span>` : ''} · ${tam(p.tamanho || 0)} · conferida em ${dataCurta(p.conferido)}${diasDesde(p.conferido) >= DIAS_AVISO ? ' <span style="color:#ffd659">⚠️</span>' : ''}</div>
+        <div class="pasta"><b>${NOME_TIPO[p.tipo || 'pdf']}</b> · ${(p.ids || []).length - (p.faltam || 0)} arquivo(s)${p.faltam ? ` <span style="color:#ffd659">(faltam ${p.faltam}${p.incompleto ? ' — continua sozinho' : ''})</span>` : ''} · ${tam(p.tamanho || 0)} · conferida em ${dataCurta(p.conferido)}${diasDesde(p.conferido) >= DIAS_AVISO ? ' <span style="color:#ffd659">⚠️</span>' : ''}</div>
         <div class="acoes"><button class="acao prim" data-verpasta="${esc(p.pasta)}">Ver arquivos</button>
           ${E.offline || E.caiu ? '' : `<button class="acao" data-atualizar="${esc(p.pasta)}">🔄 Atualizar</button>`}
           <button class="acao" data-apagarpasta="${esc(p.pasta)}">🗑️</button></div></div></div>`).join('') || (local ? '' : '<div class="vazio">Nenhuma pasta guardada ainda.</div>')}</div>
@@ -814,6 +830,7 @@ async function desenharOffline(c) {
       lp.querySelectorAll('[data-baixarpasta]').forEach(b => b.onclick = async () => {
         if (baixandoPasta) return toast('Espere terminar a pasta que está baixando.');
         b.disabled = true; b.textContent = '⏳ Preparando…'; window.scrollTo({ top: 0, behavior: 'smooth' });
+        toast('Deixe o app aberto até terminar. Se sair, eu continuo de onde parou quando você voltar.');
         try { const m = await baixarPasta(b.dataset.baixarpasta, false, b.dataset.tipo || 'pdf'); toast(m.erro || 'Pasta guardada no celular ✓'); guardar('px_sync', Date.now()); }
         catch { toast('Não consegui baixar a pasta agora.'); baixandoPasta = null; }
         desenhar();
@@ -1091,7 +1108,7 @@ async function iniciar() {
     setInterval(async () => { if (E.offline) return; try { const s = await api('api/eu'); E.info = s; const voltou = E.caiu; E.caiu = false; atualizarStatus(); if (voltou) sincronizar(); avisarRevisoes(); avisarPendentes(); } catch (e) { if (e.message === 'Failed to fetch') { E.caiu = true; atualizarStatus(); if (podeSemConexao()) entrarSemConexao(); } } }, 30000);
     addEventListener('offline', () => { E.caiu = true; atualizarStatus(); });
     addEventListener('online', async () => { try { E.info = await api('api/eu'); E.caiu = false; } catch {} atualizarStatus(); setTimeout(() => sincronizar(), 2000); });
-    setTimeout(() => sincronizar(), 5000);
+    setTimeout(() => { if (Object.values(pastasOff).some(x => x.incompleto)) continuarPastas(); else sincronizar(); }, 5000);
     setInterval(() => sincronizar(), 30 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimaConferencia() > 10 * 60 * 1000) sincronizar(); });
   } catch {
@@ -1105,7 +1122,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612141610';
+const VERSAO = '202612141620';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
