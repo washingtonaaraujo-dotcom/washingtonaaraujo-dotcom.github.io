@@ -381,7 +381,7 @@ function principal() {
     $('#fotoCancelar').onclick = fechar;
   };
   if ($('#voz')) $('#voz').onclick = ouvir;
-  document.querySelectorAll('nav button').forEach(b => b.onclick = () => { E.aba = b.dataset.aba; desenhar(); });
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => { E.aba = b.dataset.aba; desenhar(); mostrarProgresso(); });
   if (!conversa.length) {
     conversa.push({ de: 'robo', hora: horaAgora(), texto: `Olá${E.eu && E.eu.nome && E.eu.id !== 'computador' ? ', ' + E.eu.nome.split(' ')[0] : ''}! 👷 Eu acho os projetos da obra para você.\n\nMande o nome ou número (ex.: <b>h07 015</b>), uma palavra (ex.: <b>caixa coletora</b>) ou uma <b>foto do carimbo</b> pela câmera.`, chips: ['h07 015', 'drenagem', 'ajuda'] });
     salvarConversa();
@@ -651,6 +651,14 @@ const diasDesde = t => t ? Math.floor((Date.now() - t) / 864e5) : 999;
 const ultimaConferencia = () => guardado('px_sync', 0);
 const DIAS_AVISO = 3;
 let baixandoPasta = null; // { pasta, feito, total }
+const pctPasta = () => baixandoPasta ? Math.round(100 * baixandoPasta.feito / Math.max(1, baixandoPasta.total)) : 0;
+function mostrarProgresso() {
+  let el = document.getElementById('seloBaixando');
+  if (!baixandoPasta) { if (el) el.remove(); return; }
+  if (E.aba === 'offline') { if (el) el.remove(); return desenhar(); }
+  if (!el) { el = document.createElement('button'); el.id = 'seloBaixando'; el.style.cssText = 'position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;background:var(--cartao,#161b22);color:inherit;border:1px solid var(--amarelo);border-radius:20px;padding:6px 14px;font-size:13px;box-shadow:0 2px 8px #0006'; el.onclick = () => { E.aba = 'offline'; desenhar(); mostrarProgresso(); }; document.body.appendChild(el); }
+  el.innerHTML = `📥 Baixando ${esc(nomePasta(baixandoPasta.pasta))}: <b style="color:var(--amarelo)">${pctPasta()}%</b>`;
+}
 async function guardarArquivo(it) {
   const r = await fetch(urlArquivo(it) + '&bg=1', { cache: 'no-store' }); if (!r.ok) throw new Error('arquivo ' + r.status);
   const blob = await r.blob();
@@ -673,7 +681,7 @@ async function baixarPasta(pasta, auto) {
   const codAntes = {}; for (const id of antes) { const sv = salvos[id]; const s2 = sv && separarRev(sv.nome); if (s2) codAntes[s2.codigo] = s2.rev; }
   if (!pastasOff[pasta]) pastasOff[pasta] = { pasta, ids: [], quando: Date.now() };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  baixandoPasta = { pasta, feito: 0, total: ultimas.length }; if (E.aba === 'offline') desenhar();
+  baixandoPasta = { pasta, feito: 0, total: ultimas.length }; mostrarProgresso();
   const ids = [];
   for (const it of ultimas) {
     ids.push(it.id);
@@ -686,7 +694,7 @@ async function baixarPasta(pasta, auto) {
       if (!sv && s2 && codAntes[s2.codigo] && codAntes[s2.codigo] !== s2.rev) mudou.revisoes.push(it);
       else if (sv) mudou.atualizados++; else if (antes.size) mudou.novos.push(it);
     } else if (sv && !sv.mod && it.mod) sv.mod = it.mod;
-    baixandoPasta.feito++; if (E.aba === 'offline' && baixandoPasta.feito % 3 === 0) desenhar();
+    baixandoPasta.feito++; mostrarProgresso();
   }
   pastasOff[pasta] = { pasta, ids, quando: pastasOff[pasta].quando, conferido: Date.now(), tamanho: ids.reduce((t, id) => t + ((salvos[id] || {}).tamanho || 0), 0) };
   salvarPastasOff();
@@ -697,7 +705,7 @@ async function baixarPasta(pasta, auto) {
     if (!(s2 && codNovos.has(s2.codigo))) mudou.removidos++; // revisão antiga trocada pela nova não conta como apagada
   }
   guardar('px_salvos', salvos);
-  baixandoPasta = null; if (E.aba === 'offline') desenhar();
+  baixandoPasta = null; mostrarProgresso(); if (E.aba === 'offline') desenhar();
   return mudou;
 }
 async function apagarPasta(pasta) {
@@ -752,7 +760,7 @@ async function desenharOffline(c) {
       Toda vez que o celular tiver internet, eu <b>confiro e atualizo sozinho</b>: revisão nova entra no lugar da antiga.</div>
     ${local ? '<div class="vazio">No computador da obra não precisa: os arquivos já estão aqui. Use no celular.</div>' : ''}
     ${velho ? `<div class="velho" style="margin:0 2px 12px">⚠️ Faz <b>${diasDesde(ult)} dias</b> que não confiro os arquivos guardados. Pode ter revisão nova: conecte o celular à internet.</div>` : ''}
-    ${baixandoPasta ? `<div class="aviso">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b>: ${baixandoPasta.feito} de ${baixandoPasta.total}<div style="height:6px;background:#333;border-radius:3px;margin-top:6px"><div style="height:6px;border-radius:3px;background:var(--amarelo);width:${Math.round(100 * baixandoPasta.feito / Math.max(1, baixandoPasta.total))}%"></div></div></div>` : ''}
+    ${baixandoPasta ? (() => { const pc = pctPasta(); return `<div class="aviso" id="progPastaAba">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b><div style="display:flex;justify-content:space-between;margin-top:6px"><span>${baixandoPasta.feito} de ${baixandoPasta.total} arquivos</span><b style="color:var(--amarelo);font-size:18px">${pc}%</b></div><div style="height:8px;background:#333;border-radius:4px;margin-top:6px"><div style="height:8px;border-radius:4px;background:var(--amarelo);transition:width .3s;width:${pc}%"></div></div></div>`; })() : ''}
     <div class="lista">${lista.map(p => `<div class="item"><div class="tipo pdf">📁</div><div class="info">
         <div class="cab"><div class="nome">${esc(nomePasta(p.pasta))}</div></div>
         <div class="pasta">${(p.ids || []).length} PDF(s) · ${tam(p.tamanho || 0)} · conferida em ${dataCurta(p.conferido)}${diasDesde(p.conferido) >= DIAS_AVISO ? ' <span style="color:#ffd659">⚠️</span>' : ''}</div>
@@ -1054,7 +1062,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612141400';
+const VERSAO = '202612141400b';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
