@@ -651,13 +651,13 @@ const diasDesde = t => t ? Math.floor((Date.now() - t) / 864e5) : 999;
 const ultimaConferencia = () => guardado('px_sync', 0);
 const DIAS_AVISO = 3;
 let baixandoPasta = null; // { pasta, feito, total }
-const pctPasta = () => baixandoPasta ? Math.round(100 * baixandoPasta.feito / Math.max(1, baixandoPasta.total)) : 0;
+const pctPasta = () => baixandoPasta && baixandoPasta.total ? Math.round(100 * baixandoPasta.feito / baixandoPasta.total) : 0;
 function mostrarProgresso() {
   let el = document.getElementById('seloBaixando');
   if (!baixandoPasta) { if (el) el.remove(); return; }
   if (E.aba === 'offline') { if (el) el.remove(); return desenhar(); }
   if (!el) { el = document.createElement('button'); el.id = 'seloBaixando'; el.style.cssText = 'position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:30;background:var(--cartao,#161b22);color:inherit;border:1px solid var(--amarelo);border-radius:20px;padding:6px 14px;font-size:13px;box-shadow:0 2px 8px #0006'; el.onclick = () => { E.aba = 'offline'; desenhar(); mostrarProgresso(); }; document.body.appendChild(el); }
-  el.innerHTML = `📥 Baixando ${esc(nomePasta(baixandoPasta.pasta))}: <b style="color:var(--amarelo)">${pctPasta()}%</b>`;
+  el.innerHTML = baixandoPasta.preparando ? `⏳ Preparando ${esc(nomePasta(baixandoPasta.pasta))}…` : `📥 Baixando ${esc(nomePasta(baixandoPasta.pasta))}: <b style="color:var(--amarelo)">${pctPasta()}%</b>`;
 }
 async function guardarArquivo(it) {
   const r = await fetch(urlArquivo(it) + '&bg=1', { cache: 'no-store' }); if (!r.ok) throw new Error('arquivo ' + r.status);
@@ -673,7 +673,10 @@ async function tirarDoCelular(id) {
 // Baixa (ou atualiza) uma pasta. Devolve o que mudou.
 async function baixarPasta(pasta, auto) {
   const mudou = { novos: [], atualizados: 0, revisoes: [], removidos: 0, erro: '' };
-  const r = await api('api/pasta?p=' + encodeURIComponent(pasta));
+  if (!auto) { baixandoPasta = { pasta, feito: 0, total: 0, preparando: true }; mostrarProgresso(); }
+  let r;
+  try { r = await api('api/pasta?p=' + encodeURIComponent(pasta)); } catch (e) { baixandoPasta = null; mostrarProgresso(); throw e; }
+  if (!r.itens.length && !auto) { baixandoPasta = null; mostrarProgresso(); mudou.erro = 'Essa pasta não tem PDF para guardar.'; return mudou; }
   // só a revisão mais nova de cada desenho
   const maior = {}; for (const it of r.itens) { const s2 = separarRev(it.nome); if (s2 && (!maior[s2.codigo] || valorRev(s2.rev) > valorRev(maior[s2.codigo]))) maior[s2.codigo] = s2.rev; }
   const ultimas = r.itens.filter(it => { if (it.nova && r.itens.some(x => x.id === it.nova.id)) return false; const s2 = separarRev(it.nome); return !s2 || maior[s2.codigo] === s2.rev; });
@@ -753,14 +756,14 @@ async function sincronizar(manual) {
 }
 async function desenharOffline(c) {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const lista = Object.values(pastasOff).sort((a, b) => a.pasta.localeCompare(b.pasta, 'pt-BR'));
-  const ult = ultimaConferencia(), velho = (lista.length || Object.keys(salvos).length) && diasDesde(ult) >= DIAS_AVISO;
+  const lista = Object.values(pastasOff).filter(p => p.conferido).sort((a, b) => a.pasta.localeCompare(b.pasta, 'pt-BR'));
+  const ult = ultimaConferencia(), velho = ult && (lista.length || Object.keys(salvos).length) && diasDesde(ult) >= DIAS_AVISO;
   let usado = ''; try { const est = navigator.storage && await navigator.storage.estimate(); if (est && est.quota) usado = `Espaço usado pelo app: ${tam(est.usage || 0)} de ${tam(est.quota)}`; } catch {}
   c.innerHTML = `<div class="aviso">📥 <b>Usar sem internet.</b> Guarde pastas inteiras de PDF no celular para abrir na frente de serviço, sem sinal.
       Toda vez que o celular tiver internet, eu <b>confiro e atualizo sozinho</b>: revisão nova entra no lugar da antiga.</div>
     ${local ? '<div class="vazio">No computador da obra não precisa: os arquivos já estão aqui. Use no celular.</div>' : ''}
     ${velho ? `<div class="velho" style="margin:0 2px 12px">⚠️ Faz <b>${diasDesde(ult)} dias</b> que não confiro os arquivos guardados. Pode ter revisão nova: conecte o celular à internet.</div>` : ''}
-    ${baixandoPasta ? (() => { const pc = pctPasta(); return `<div class="aviso" id="progPastaAba">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b><div style="display:flex;justify-content:space-between;margin-top:6px"><span>${baixandoPasta.feito} de ${baixandoPasta.total} arquivos</span><b style="color:var(--amarelo);font-size:18px">${pc}%</b></div><div style="height:8px;background:#333;border-radius:4px;margin-top:6px"><div style="height:8px;border-radius:4px;background:var(--amarelo);transition:width .3s;width:${pc}%"></div></div></div>`; })() : ''}
+    ${baixandoPasta ? (() => { const pc = pctPasta(); return `<div class="aviso" id="progPastaAba">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b><div style="display:flex;justify-content:space-between;margin-top:6px"><span>${baixandoPasta.preparando ? 'Preparando a lista de arquivos…' : `${baixandoPasta.feito} de ${baixandoPasta.total} arquivos`}</span><b style="color:var(--amarelo);font-size:18px">${pc}%</b></div><div style="height:8px;background:#333;border-radius:4px;margin-top:6px"><div style="height:8px;border-radius:4px;background:var(--amarelo);transition:width .3s;width:${pc}%"></div></div></div>`; })() : ''}
     <div class="lista">${lista.map(p => `<div class="item"><div class="tipo pdf">📁</div><div class="info">
         <div class="cab"><div class="nome">${esc(nomePasta(p.pasta))}</div></div>
         <div class="pasta">${(p.ids || []).length} PDF(s) · ${tam(p.tamanho || 0)} · conferida em ${dataCurta(p.conferido)}${diasDesde(p.conferido) >= DIAS_AVISO ? ' <span style="color:#ffd659">⚠️</span>' : ''}</div>
@@ -787,6 +790,7 @@ async function desenharOffline(c) {
           <div class="acoes">${pastasOff[p.pasta] ? '<span style="font-size:13px;color:var(--verde,#3fb950)">✓ já guardada</span>' : `<button class="acao prim" data-baixarpasta="${esc(p.pasta)}">📥 Guardar no celular</button>`}</div></div></div>`).join('')}</div>`;
       lp.querySelectorAll('[data-baixarpasta]').forEach(b => b.onclick = async () => {
         if (baixandoPasta) return toast('Espere terminar a pasta que está baixando.');
+        b.disabled = true; b.textContent = '⏳ Preparando…'; window.scrollTo({ top: 0, behavior: 'smooth' });
         try { const m = await baixarPasta(b.dataset.baixarpasta); toast(m.erro || 'Pasta guardada no celular ✓'); guardar('px_sync', Date.now()); }
         catch { toast('Não consegui baixar a pasta agora.'); baixandoPasta = null; }
         desenhar();
@@ -872,7 +876,7 @@ function respostaSalvos(texto) {
   const itens = buscarSalvos(texto).slice(0, 20);
   if (!itens.length) return falaRobo({ texto: `📴 O computador da obra está desligado ou sem internet. Procurei "<b>${esc(texto)}</b>" só nos projetos <b>salvos no celular</b> e não achei.
 Projetos que você abre ou marca com ⭐ ficam salvos. Para guardar uma pasta inteira, use a aba <b>Offline</b>.` });
-  const d = diasDesde(ultimaConferencia());
+  const d = ultimaConferencia() ? diasDesde(ultimaConferencia()) : 0;
   falaRobo({ texto: `📴 Sem o computador da obra. Achei <b>${itens.length}</b> nos projetos salvos no celular` + (d >= DIAS_AVISO ? `\n⚠️ Conferidos há <b>${d} dias</b>: pode ter revisão nova.` : '') + ':', itens, termo: texto });
 }
 let tentandoVoltar = null;
@@ -1078,7 +1082,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612141420';
+const VERSAO = '202612141530';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
