@@ -211,14 +211,14 @@ async function salvarNoCelular(it) {
     const blob = await r.blob();
     const c = await caches.open(CX_ARQ);
     await c.put(chaveArq(it.id), new Response(blob, { headers: { 'Content-Type': blob.type || tipoExt(it.ext) } }));
-    salvos[it.id] = { nome: it.nome, ext: it.ext, pasta: it.pasta, tamanho: blob.size, quando: Date.now() };
+    salvos[it.id] = { nome: it.nome, ext: it.ext, pasta: it.pasta, tamanho: blob.size, quando: Date.now(), mod: it.mod || 0 };
     await limparSalvos(); guardar('px_salvos', salvos);
     if (E.aba !== 'conversa') desenhar();
   } catch {} finally { salvando.delete(it.id); }
 }
 async function limparSalvos() {
   // favoritos ficam sempre; dos outros, só os mais recentes
-  const fav = new Set(favoritos.map(f => f.id));
+  const fav = new Set([...favoritos.map(f => f.id), ...idsDasPastas()]);
   const outros = Object.entries(salvos).filter(([id]) => !fav.has(id)).sort((a, b) => b[1].quando - a[1].quando);
   const sair = outros.slice(MAX_RECENTES_SALVOS);
   if (!sair.length) return;
@@ -362,6 +362,7 @@ function principal() {
     <button data-aba="conversa">${I.conversa}Conversa</button>
     <button data-aba="favoritos">${I.estrela}Favoritos</button>
     <button data-aba="recentes">${I.relogio}Recentes</button>
+    <button data-aba="offline">${I.baixar}Offline</button>
     ${dono && !E.offline ? `<button data-aba="equipe">${I.equipe}Equipe</button>` : ''}
   </div></nav>`;
   $('#fc').onsubmit = ev => { ev.preventDefault(); const t = $('#msg').value.trim(); $('#msg').value = ''; if (t) mandar(t); };
@@ -405,7 +406,7 @@ function cartao(it, extra = {}) {
       ${extra.lembrado ? '<div style="font-size:12px;color:var(--amarelo);margin-bottom:3px">Escolhido da última vez</div>' : ''}
       <div class="cab"><div class="nome">${extra.num ? `<span style="color:var(--amarelo)">${extra.num}.</span> ` : ''}${esc(it.nome)}</div>
         <button class="acao estrela${fav ? ' on' : ''}" data-fav="${it.id}" aria-label="${fav ? 'Tirar dos favoritos' : 'Guardar nos favoritos'}">${I.estrela}</button></div>
-      <div class="pasta">${esc(it.pasta || 'pasta principal')} · ${tam(it.tamanho || 0)}${estaSalvo(it.id) ? ' · <span style="color:var(--verde,#3fb950)">✓ salvo no celular</span>' : ''}</div>
+      <div class="pasta">${esc(it.pasta || 'pasta principal')} · ${tam(it.tamanho || 0)}${estaSalvo(it.id) ? ` · <span style="color:var(--verde,#3fb950)">✓ no celular</span>${E.offline || E.caiu ? ` <span style="color:${diasDesde(ultimaConferencia()) >= DIAS_AVISO ? '#ffd659' : 'var(--fraco)'}">(conferido ${dataCurta(ultimaConferencia()).slice(0, 5)})</span>` : ''}` : ''}</div>
       ${it.trecho ? `<div class="trecho">…${esc(it.trecho.slice(0, 160))}…</div>` : ''}
       ${(() => { const n = novaDe(it); if (!n) return ''; novasMostradas[n.id] = n; return `<div class="velho">⚠️ Revisão antiga. Já saiu a rev ${esc(n.rev || '')}<button data-nova="${n.id}">Ver rev ${esc(n.rev || 'nova')}</button></div>`; })()}
       <div class="acoes">${E.offline ? (estaSalvo(it.id)
@@ -494,6 +495,7 @@ function desenhar() {
     return ligarCartoes(recentes);
   }
   if (E.aba === 'equipe') return desenharEquipe(c);
+  if (E.aba === 'offline') return desenharOffline(c);
   if (E.aba === 'conversa') return desenharConversa(c);
   if (E.carregando) { c.innerHTML = `<div class="carregando"><div class="giro"></div>${esc(E.carregando)}</div>`; return; }
   if (!E.termo && !E.msgFoto) {
@@ -637,6 +639,154 @@ async function guardarBlob(it, blob) {
   } catch {}
 }
 
+// ---------- Pastas para usar sem internet ----------
+// Baixa os PDFs de uma pasta inteira para o celular. Toda vez que tiver internet, confere e atualiza sozinho:
+// arquivo mudado baixa de novo, revisão nova entra no lugar da antiga, arquivo apagado sai.
+let pastasOff = guardado('px_pastas_off', {});
+const salvarPastasOff = () => guardar('px_pastas_off', pastasOff);
+function idsDasPastas() { const s = new Set(); for (const p of Object.values(pastasOff)) for (const id of p.ids || []) s.add(id); return s; }
+const nomePasta = p => p ? p.replace(/\//g, ' › ') : 'Todas as pastas';
+const dataCurta = t => t ? new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'nunca';
+const diasDesde = t => t ? Math.floor((Date.now() - t) / 864e5) : 999;
+const ultimaConferencia = () => guardado('px_sync', 0);
+const DIAS_AVISO = 3;
+let baixandoPasta = null; // { pasta, feito, total }
+async function guardarArquivo(it) {
+  const r = await fetch(urlArquivo(it) + '&bg=1', { cache: 'no-store' }); if (!r.ok) throw new Error('arquivo ' + r.status);
+  const blob = await r.blob();
+  await (await caches.open(CX_ARQ)).put(chaveArq(it.id), new Response(blob, { headers: { 'Content-Type': blob.type || tipoExt(it.ext) } }));
+  salvos[it.id] = { nome: it.nome, ext: it.ext, pasta: it.pasta, tamanho: blob.size, quando: Date.now(), mod: it.mod || 0 };
+}
+async function tirarDoCelular(id) {
+  if (favoritos.some(f => f.id === id) || idsDasPastas().has(id)) return;
+  try { await (await caches.open(CX_ARQ)).delete(chaveArq(id)); } catch {}
+  delete salvos[id];
+}
+// Baixa (ou atualiza) uma pasta. Devolve o que mudou.
+async function baixarPasta(pasta, auto) {
+  const mudou = { novos: [], atualizados: 0, revisoes: [], removidos: 0, erro: '' };
+  const r = await api('api/pasta?p=' + encodeURIComponent(pasta));
+  // só a revisão mais nova de cada desenho
+  const maior = {}; for (const it of r.itens) { const s2 = separarRev(it.nome); if (s2 && (!maior[s2.codigo] || valorRev(s2.rev) > valorRev(maior[s2.codigo]))) maior[s2.codigo] = s2.rev; }
+  const ultimas = r.itens.filter(it => { if (it.nova && r.itens.some(x => x.id === it.nova.id)) return false; const s2 = separarRev(it.nome); return !s2 || maior[s2.codigo] === s2.rev; });
+  const antes = new Set((pastasOff[pasta] || {}).ids || []);
+  const codAntes = {}; for (const id of antes) { const sv = salvos[id]; const s2 = sv && separarRev(sv.nome); if (s2) codAntes[s2.codigo] = s2.rev; }
+  if (!pastasOff[pasta]) pastasOff[pasta] = { pasta, ids: [], quando: Date.now() };
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  baixandoPasta = { pasta, feito: 0, total: ultimas.length }; if (E.aba === 'offline') desenhar();
+  const ids = [];
+  for (const it of ultimas) {
+    ids.push(it.id);
+    const sv = salvos[it.id];
+    const precisa = !sv || (it.mod && sv.mod && it.mod !== sv.mod) || (!sv.mod && sv.tamanho !== it.tamanho);
+    if (precisa) {
+      try { await guardarArquivo(it); }
+      catch (e) { if (/quota/i.test(e.name + e.message)) { mudou.erro = 'O celular está sem espaço. Apague alguma pasta ou libere espaço.'; break; } continue; }
+      const s2 = separarRev(it.nome);
+      if (!sv && s2 && codAntes[s2.codigo] && codAntes[s2.codigo] !== s2.rev) mudou.revisoes.push(it);
+      else if (sv) mudou.atualizados++; else if (antes.size) mudou.novos.push(it);
+    } else if (sv && !sv.mod && it.mod) sv.mod = it.mod;
+    baixandoPasta.feito++; if (E.aba === 'offline' && baixandoPasta.feito % 3 === 0) desenhar();
+  }
+  pastasOff[pasta] = { pasta, ids, quando: pastasOff[pasta].quando, conferido: Date.now(), tamanho: ids.reduce((t, id) => t + ((salvos[id] || {}).tamanho || 0), 0) };
+  salvarPastasOff();
+  const codNovos = new Set(mudou.revisoes.map(it => (separarRev(it.nome) || {}).codigo));
+  for (const id of antes) if (!ids.includes(id)) {
+    const s2 = salvos[id] && separarRev(salvos[id].nome);
+    await tirarDoCelular(id);
+    if (!(s2 && codNovos.has(s2.codigo))) mudou.removidos++; // revisão antiga trocada pela nova não conta como apagada
+  }
+  guardar('px_salvos', salvos);
+  baixandoPasta = null; if (E.aba === 'offline') desenhar();
+  return mudou;
+}
+async function apagarPasta(pasta) {
+  const ids = (pastasOff[pasta] || {}).ids || [];
+  delete pastasOff[pasta]; salvarPastasOff();
+  for (const id of ids) await tirarDoCelular(id);
+  guardar('px_salvos', salvos); desenhar(); toast('Pasta apagada do celular');
+}
+// Confere tudo que está salvo no celular e atualiza o que mudou (roda sozinho quando tem internet)
+let sincronizando = false;
+async function sincronizar(manual) {
+  if (sincronizando || E.offline || E.caiu || !E.token || ['localhost', '127.0.0.1'].includes(location.hostname) || !('caches' in window)) return;
+  if (!Object.keys(salvos).length && !Object.keys(pastasOff).length) return;
+  sincronizando = true;
+  const total = { novos: [], atualizados: 0, revisoes: [], removidos: 0, erro: '' };
+  try {
+    for (const pasta of Object.keys(pastasOff)) {
+      const m = await baixarPasta(pasta, true);
+      total.novos.push(...m.novos); total.atualizados += m.atualizados; total.revisoes.push(...m.revisoes); total.removidos += m.removidos; if (m.erro) total.erro = m.erro;
+    }
+    // favoritos e recentes salvos (fora das pastas)
+    const daPasta = idsDasPastas(), soltos = Object.keys(salvos).filter(id => !daPasta.has(id));
+    if (soltos.length) {
+      const { estado } = await api('api/conferir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: soltos }) });
+      for (const id of soltos) {
+        const e = estado[id], sv = salvos[id]; if (!e || !sv) continue;
+        if (!e.ok) { try { await (await caches.open(CX_ARQ)).delete(chaveArq(id)); } catch {} delete salvos[id]; total.removidos++; continue; }
+        if ((e.mod && sv.mod && e.mod !== sv.mod) || (!sv.mod && e.tamanho !== sv.tamanho)) { try { await guardarArquivo({ ...e, id }); total.atualizados++; } catch {} }
+        else if (!sv.mod && e.mod) sv.mod = e.mod;
+        if (e.nova && favoritos.some(f => f.id === id) && !salvos[e.nova.id]) { try { await guardarArquivo(e.nova); total.revisoes.push(e.nova); } catch {} }
+      }
+      guardar('px_salvos', salvos);
+    }
+    guardar('px_sync', Date.now());
+    const partes = [];
+    if (total.revisoes.length) partes.push(`<b>${total.revisoes.length}</b> revisão(ões) nova(s): ` + total.revisoes.slice(0, 5).map(it => { const s2 = separarRev(it.nome); return s2 ? `${esc(s2.codigo)} rev <b>${esc(s2.rev)}</b>` : esc(it.nome); }).join(', ') + ' (a revisão antiga saiu do celular)');
+    if (total.novos.length) partes.push(`<b>${total.novos.length}</b> arquivo(s) novo(s)`);
+    if (total.atualizados) partes.push(`<b>${total.atualizados}</b> arquivo(s) atualizado(s)`);
+    if (total.removidos) partes.push(`<b>${total.removidos}</b> que não existe(m) mais foi(ram) tirado(s)`);
+    if (partes.length) falaRobo({ texto: '🔄 <b>Atualizei os projetos guardados no celular</b> para usar sem internet:\n• ' + partes.join('\n• '), itens: total.revisoes.slice(0, 10) });
+    else if (manual) toast('Tudo em dia ✓');
+    if (total.erro) toast(total.erro);
+  } catch (e) { if (manual) toast('Não consegui conferir agora. Tento de novo depois.'); }
+  finally { sincronizando = false; if (E.aba === 'offline') desenhar(); }
+}
+async function desenharOffline(c) {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const lista = Object.values(pastasOff).sort((a, b) => a.pasta.localeCompare(b.pasta, 'pt-BR'));
+  const ult = ultimaConferencia(), velho = (lista.length || Object.keys(salvos).length) && diasDesde(ult) >= DIAS_AVISO;
+  let usado = ''; try { const est = navigator.storage && await navigator.storage.estimate(); if (est && est.quota) usado = `Espaço usado pelo app: ${tam(est.usage || 0)} de ${tam(est.quota)}`; } catch {}
+  c.innerHTML = `<div class="aviso">📥 <b>Usar sem internet.</b> Guarde pastas inteiras de PDF no celular para abrir na frente de serviço, sem sinal.
+      Toda vez que o celular tiver internet, eu <b>confiro e atualizo sozinho</b>: revisão nova entra no lugar da antiga.</div>
+    ${local ? '<div class="vazio">No computador da obra não precisa: os arquivos já estão aqui. Use no celular.</div>' : ''}
+    ${velho ? `<div class="velho" style="margin:0 2px 12px">⚠️ Faz <b>${diasDesde(ult)} dias</b> que não confiro os arquivos guardados. Pode ter revisão nova: conecte o celular à internet.</div>` : ''}
+    ${baixandoPasta ? `<div class="aviso">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b>: ${baixandoPasta.feito} de ${baixandoPasta.total}<div style="height:6px;background:#333;border-radius:3px;margin-top:6px"><div style="height:6px;border-radius:3px;background:var(--amarelo);width:${Math.round(100 * baixandoPasta.feito / Math.max(1, baixandoPasta.total))}%"></div></div></div>` : ''}
+    <div class="lista">${lista.map(p => `<div class="item"><div class="tipo pdf">📁</div><div class="info">
+        <div class="cab"><div class="nome">${esc(nomePasta(p.pasta))}</div></div>
+        <div class="pasta">${(p.ids || []).length} PDF(s) · ${tam(p.tamanho || 0)} · conferida em ${dataCurta(p.conferido)}${diasDesde(p.conferido) >= DIAS_AVISO ? ' <span style="color:#ffd659">⚠️</span>' : ''}</div>
+        <div class="acoes"><button class="acao prim" data-verpasta="${esc(p.pasta)}">Ver arquivos</button>
+          ${E.offline || E.caiu ? '' : `<button class="acao" data-atualizar="${esc(p.pasta)}">🔄 Atualizar</button>`}
+          <button class="acao" data-apagarpasta="${esc(p.pasta)}">🗑️</button></div></div></div>`).join('') || (local ? '' : '<div class="vazio">Nenhuma pasta guardada ainda.</div>')}</div>
+    ${!local && !E.offline && !E.caiu ? `<div style="margin:14px 2px"><button class="btn" id="escolherPasta" style="width:100%">📥 Guardar uma pasta no celular</button></div><div id="listaPastas"></div>` : (local ? '' : '<div class="vazio" style="padding:10px">Para guardar pasta nova, precisa estar conectado ao computador da obra.</div>')}
+    <div style="color:var(--fraco);font-size:12px;margin:10px 2px">Última conferência: ${dataCurta(ult)}${usado ? '<br>' + usado : ''}</div>`;
+  c.querySelectorAll('[data-verpasta]').forEach(b => b.onclick = () => {
+    const p = pastasOff[b.dataset.verpasta]; if (!p) return;
+    const itens = (p.ids || []).filter(id => salvos[id]).map(id => ({ id, ...salvos[id] }));
+    E.aba = 'conversa'; falaRobo({ texto: `📁 <b>${esc(nomePasta(p.pasta))}</b>: ${itens.length} PDF(s) guardados no celular (conferidos em ${dataCurta(p.conferido)}).`, itens });
+  });
+  c.querySelectorAll('[data-atualizar]').forEach(b => b.onclick = async () => { b.disabled = true; try { const m = await baixarPasta(b.dataset.atualizar); toast(m.revisoes.length ? `${m.revisoes.length} revisão(ões) nova(s) baixada(s)` : 'Pasta em dia ✓'); if (m.erro) toast(m.erro); } catch { toast('Não consegui atualizar agora.'); } desenhar(); });
+  c.querySelectorAll('[data-apagarpasta]').forEach(b => b.onclick = () => { if (!b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = 'Tocar de novo para apagar'; return; } apagarPasta(b.dataset.apagarpasta); });
+  const ep = c.querySelector('#escolherPasta');
+  if (ep) ep.onclick = async () => {
+    const lp = c.querySelector('#listaPastas'); lp.innerHTML = '<div class="carregando"><div class="giro"></div>Carregando pastas…</div>';
+    try {
+      const { pastas } = await api('api/pastas');
+      lp.innerHTML = `<div class="lista">${pastas.filter(p => p.arquivos).map(p => `<div class="item"><div class="tipo pdf">📁</div><div class="info">
+          <div class="cab"><div class="nome">${esc(nomePasta(p.pasta))}</div></div>
+          <div class="pasta">${p.arquivos} PDF(s) · ${tam(p.tamanho)}${p.tamanho > 500e6 ? ' · <span style="color:#ffd659">pesado, use Wi-Fi</span>' : ''}</div>
+          <div class="acoes">${pastasOff[p.pasta] ? '<span style="font-size:13px;color:var(--verde,#3fb950)">✓ já guardada</span>' : `<button class="acao prim" data-baixarpasta="${esc(p.pasta)}">📥 Guardar no celular</button>`}</div></div></div>`).join('')}</div>`;
+      lp.querySelectorAll('[data-baixarpasta]').forEach(b => b.onclick = async () => {
+        if (baixandoPasta) return toast('Espere terminar a pasta que está baixando.');
+        try { const m = await baixarPasta(b.dataset.baixarpasta); toast(m.erro || 'Pasta guardada no celular ✓'); guardar('px_sync', Date.now()); }
+        catch { toast('Não consegui baixar a pasta agora.'); baixandoPasta = null; }
+        desenhar();
+      });
+    } catch { lp.innerHTML = '<div class="vazio">Não consegui carregar as pastas.</div>'; }
+  };
+}
+
 // ---------- Código falado ----------
 // "agá zero sete zero quinze" -> "h07015" ; "caixa coletora cx um" -> "caixa coletora cx 1"
 const NUM_FALADO = { zero: '0', um: '1', uma: '1', dois: '2', duas: '2', tres: '3', quatro: '4', cinco: '5', seis: '6', meia: '6', sete: '7', oito: '8', nove: '9',
@@ -713,8 +863,9 @@ async function mandar(texto) {
 function respostaSalvos(texto) {
   const itens = buscarSalvos(texto).slice(0, 20);
   if (!itens.length) return falaRobo({ texto: `📴 O computador da obra está desligado ou sem internet. Procurei "<b>${esc(texto)}</b>" só nos projetos <b>salvos no celular</b> e não achei.
-Projetos que você abre ou marca com ⭐ ficam salvos.` });
-  falaRobo({ texto: `📴 Sem o computador da obra. Achei <b>${itens.length}</b> nos projetos salvos no celular:`, itens, termo: texto });
+Projetos que você abre ou marca com ⭐ ficam salvos. Para guardar uma pasta inteira, use a aba <b>Offline</b>.` });
+  const d = diasDesde(ultimaConferencia());
+  falaRobo({ texto: `📴 Sem o computador da obra. Achei <b>${itens.length}</b> nos projetos salvos no celular` + (d >= DIAS_AVISO ? `\n⚠️ Conferidos há <b>${d} dias</b>: pode ter revisão nova.` : '') + ':', itens, termo: texto });
 }
 let tentandoVoltar = null;
 function entrarSemConexao() {
@@ -725,6 +876,7 @@ function entrarSemConexao() {
     if (REMOTO && !(await descobrirBase(true))) return;
     try { const r = await api('api/eu'); if (!r.eu || !r.eu.liberado) return; E.eu = r.eu; E.info = r; } catch { return; }
     clearInterval(tentandoVoltar); E.offline = false; E.caiu = false; toast('Conectado ao computador da obra de novo'); principal(); desenhar();
+    setTimeout(() => sincronizar(), 3000);
   }, 20000);
 }
 
@@ -885,9 +1037,12 @@ async function iniciar() {
     principal();
     avisarRevisoes(); avisarPendentes();
     if ((r.revisoes || []).length && !conversa.some(m => m.revAviso)) { conversa.push({ de: 'robo', hora: horaAgora(), revAviso: 1, texto: `📢 Saíram <b>${r.revisoes.length}</b> revisão(ões) nos últimos 30 dias.`, chips: ['revisões'] }); salvarConversa(); desenhar(); }
-    setInterval(async () => { if (E.offline) return; try { const s = await api('api/eu'); E.info = s; E.caiu = false; atualizarStatus(); avisarRevisoes(); avisarPendentes(); } catch (e) { if (e.message === 'Failed to fetch') { E.caiu = true; atualizarStatus(); if (podeSemConexao()) entrarSemConexao(); } } }, 30000);
+    setInterval(async () => { if (E.offline) return; try { const s = await api('api/eu'); E.info = s; const voltou = E.caiu; E.caiu = false; atualizarStatus(); if (voltou) sincronizar(); avisarRevisoes(); avisarPendentes(); } catch (e) { if (e.message === 'Failed to fetch') { E.caiu = true; atualizarStatus(); if (podeSemConexao()) entrarSemConexao(); } } }, 30000);
     addEventListener('offline', () => { E.caiu = true; atualizarStatus(); });
-    addEventListener('online', async () => { try { E.info = await api('api/eu'); E.caiu = false; } catch {} atualizarStatus(); });
+    addEventListener('online', async () => { try { E.info = await api('api/eu'); E.caiu = false; } catch {} atualizarStatus(); setTimeout(() => sincronizar(), 2000); });
+    setTimeout(() => sincronizar(), 5000);
+    setInterval(() => sincronizar(), 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - ultimaConferencia() > 10 * 60 * 1000) sincronizar(); });
   } catch {
     if (podeSemConexao()) return entrarSemConexao();
     $('#app').innerHTML = `<div class="tela">${LOGO.replace('class="logo"', 'width="64" height="64"')}<h1>Sem conexão</h1>
@@ -899,7 +1054,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612131850';
+const VERSAO = '202612141400';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
