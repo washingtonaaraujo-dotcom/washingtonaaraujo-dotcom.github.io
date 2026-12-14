@@ -199,7 +199,7 @@ const CX_ARQ = 'pranchex-arquivos';
 const chaveArq = id => new URL('salvo/' + id, location.href).href;
 let salvos = guardado('px_salvos', {});
 const estaSalvo = id => !!salvos[id];
-const MAX_MB_SALVAR = 60, MAX_RECENTES_SALVOS = 20;
+const MAX_MB_SALVAR = 60, MAX_RECENTES_SALVOS = 20, MAX_MB_PASTA = 150;
 const tipoExt = e => ({ pdf: 'application/pdf', dwg: 'application/acad', dxf: 'application/dxf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' }[String(e || '').toLowerCase()] || 'application/octet-stream');
 const salvando = new Set();
 async function salvarNoCelular(it) {
@@ -660,8 +660,13 @@ function mostrarProgresso() {
   el.innerHTML = baixandoPasta.preparando ? `⏳ Preparando ${esc(nomePasta(baixandoPasta.pasta))}…` : `📥 Baixando ${esc(nomePasta(baixandoPasta.pasta))}: <b style="color:var(--amarelo)">${pctPasta()}%</b>`;
 }
 async function guardarArquivo(it) {
-  const r = await fetch(urlArquivo(it) + '&bg=1', { cache: 'no-store' }); if (!r.ok) throw new Error('arquivo ' + r.status);
-  const blob = await r.blob();
+  // tempo máximo por arquivo: 40 s + 4 s por MB (no 4G arquivo grande demora)
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000 + 4000 * ((it.tamanho || 0) / 1e6));
+  let blob;
+  try {
+    const r = await fetch(urlArquivo(it) + '&bg=1', { cache: 'no-store', signal: ctl.signal }); if (!r.ok) throw new Error('arquivo ' + r.status);
+    blob = await r.blob();
+  } finally { clearTimeout(t); }
   await (await caches.open(CX_ARQ)).put(chaveArq(it.id), new Response(blob, { headers: { 'Content-Type': blob.type || tipoExt(it.ext) } }));
   salvos[it.id] = { nome: it.nome, ext: it.ext, pasta: it.pasta, tamanho: blob.size, quando: Date.now(), mod: it.mod || 0 };
 }
@@ -688,21 +693,34 @@ async function baixarPasta(pasta, auto, tipo) {
   if (!pastasOff[pasta]) pastasOff[pasta] = { pasta, ids: [], quando: Date.now() };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   baixandoPasta = { pasta, feito: 0, total: ultimas.length }; mostrarProgresso();
-  const ids = [];
-  for (const it of ultimas) {
-    ids.push(it.id);
+  // baixa 3 de cada vez; se um arquivo falhar, segue com os outros (ele é tentado de novo na próxima conferência)
+  const ids = ultimas.map(it => it.id);
+  let i = 0, semEspaco = false;
+  baixandoPasta.falhas = 0;
+  const um = async it => {
     const sv = salvos[it.id];
     const precisa = !sv || (it.mod && sv.mod && it.mod !== sv.mod) || (!sv.mod && sv.tamanho !== it.tamanho);
     if (precisa) {
+      if ((it.tamanho || 0) > MAX_MB_PASTA * 1e6) { baixandoPasta.falhas++; mudou.grandes = (mudou.grandes || 0) + 1; return; }
       try { await guardarArquivo(it); }
-      catch (e) { if (/quota/i.test(e.name + e.message)) { mudou.erro = 'O celular está sem espaço. Apague alguma pasta ou libere espaço.'; break; } continue; }
+      catch (e) { if (/quota/i.test(e.name + e.message)) semEspaco = true; baixandoPasta.falhas++; if (!mudou.primeiroErro) mudou.primeiroErro = e.name === 'AbortError' ? 'demorou demais' : e.message; return; }
       const s2 = separarRev(it.nome);
       if (!sv && s2 && codAntes[chaveCod(s2, it.nome)] && codAntes[chaveCod(s2, it.nome)] !== s2.rev) mudou.revisoes.push(it);
       else if (sv) mudou.atualizados++; else if (antes.size) mudou.novos.push(it);
     } else if (sv && !sv.mod && it.mod) sv.mod = it.mod;
-    baixandoPasta.feito++; mostrarProgresso();
-  }
-  pastasOff[pasta] = { pasta, tipo, ids, quando: pastasOff[pasta].quando, conferido: Date.now(), tamanho: ids.reduce((t, id) => t + ((salvos[id] || {}).tamanho || 0), 0) };
+  };
+  const trabalhador = async () => {
+    while (i < ultimas.length && !semEspaco) {
+      const it = ultimas[i++];
+      await um(it);
+      baixandoPasta.feito++; mostrarProgresso();
+      if (baixandoPasta.feito % 20 === 0) guardar('px_salvos', salvos);
+    }
+  };
+  await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+  if (semEspaco) mudou.erro = 'O celular está sem espaço. Apague alguma pasta ou libere espaço.';
+  else if (baixandoPasta.falhas) mudou.erro = `${baixandoPasta.falhas} arquivo(s) não baixaram${mudou.grandes ? ` (${mudou.grandes} maior(es) que ${MAX_MB_PASTA} MB)` : ''}${mudou.primeiroErro ? ` — ${mudou.primeiroErro}` : ''}. Eu tento de novo na próxima conferência.`;
+  pastasOff[pasta] = { pasta, tipo, ids, quando: pastasOff[pasta].quando, conferido: Date.now(), tamanho: ids.reduce((t, id) => t + ((salvos[id] || {}).tamanho || 0), 0), faltam: ids.filter(id => !salvos[id]).length };
   salvarPastasOff();
   const codNovos = new Set(mudou.revisoes.map(it => (separarRev(it.nome) || {}).codigo));
   for (const id of antes) if (!ids.includes(id)) {
@@ -766,10 +784,10 @@ async function desenharOffline(c) {
       Toda vez que o celular tiver internet, eu <b>confiro e atualizo sozinho</b>: revisão nova entra no lugar da antiga.</div>
     ${local ? '<div class="vazio">No computador da obra não precisa: os arquivos já estão aqui. Use no celular.</div>' : ''}
     ${velho ? `<div class="velho" style="margin:0 2px 12px">⚠️ Faz <b>${diasDesde(ult)} dias</b> que não confiro os arquivos guardados. Pode ter revisão nova: conecte o celular à internet.</div>` : ''}
-    ${baixandoPasta ? (() => { const pc = pctPasta(); return `<div class="aviso" id="progPastaAba">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b><div style="display:flex;justify-content:space-between;margin-top:6px"><span>${baixandoPasta.preparando ? 'Preparando a lista de arquivos…' : `${baixandoPasta.feito} de ${baixandoPasta.total} arquivos`}</span><b style="color:var(--amarelo);font-size:18px">${pc}%</b></div><div style="height:8px;background:#333;border-radius:4px;margin-top:6px"><div style="height:8px;border-radius:4px;background:var(--amarelo);transition:width .3s;width:${pc}%"></div></div></div>`; })() : ''}
+    ${baixandoPasta ? (() => { const pc = pctPasta(); return `<div class="aviso" id="progPastaAba">⏳ Baixando <b>${esc(nomePasta(baixandoPasta.pasta))}</b><div style="display:flex;justify-content:space-between;margin-top:6px"><span>${baixandoPasta.preparando ? 'Preparando a lista de arquivos…' : `${baixandoPasta.feito} de ${baixandoPasta.total} arquivos${baixandoPasta.falhas ? ` · <span style="color:#ffd659">${baixandoPasta.falhas} falharam</span>` : ''}`}</span><b style="color:var(--amarelo);font-size:18px">${pc}%</b></div><div style="height:8px;background:#333;border-radius:4px;margin-top:6px"><div style="height:8px;border-radius:4px;background:var(--amarelo);transition:width .3s;width:${pc}%"></div></div></div>`; })() : ''}
     <div class="lista">${lista.map(p => `<div class="item"><div class="tipo pdf">📁</div><div class="info">
         <div class="cab"><div class="nome">${esc(nomePasta(p.pasta))}</div></div>
-        <div class="pasta"><b>${NOME_TIPO[p.tipo || 'pdf']}</b> · ${(p.ids || []).length} arquivo(s) · ${tam(p.tamanho || 0)} · conferida em ${dataCurta(p.conferido)}${diasDesde(p.conferido) >= DIAS_AVISO ? ' <span style="color:#ffd659">⚠️</span>' : ''}</div>
+        <div class="pasta"><b>${NOME_TIPO[p.tipo || 'pdf']}</b> · ${(p.ids || []).length - (p.faltam || 0)} arquivo(s)${p.faltam ? ` <span style="color:#ffd659">(faltam ${p.faltam})</span>` : ''} · ${tam(p.tamanho || 0)} · conferida em ${dataCurta(p.conferido)}${diasDesde(p.conferido) >= DIAS_AVISO ? ' <span style="color:#ffd659">⚠️</span>' : ''}</div>
         <div class="acoes"><button class="acao prim" data-verpasta="${esc(p.pasta)}">Ver arquivos</button>
           ${E.offline || E.caiu ? '' : `<button class="acao" data-atualizar="${esc(p.pasta)}">🔄 Atualizar</button>`}
           <button class="acao" data-apagarpasta="${esc(p.pasta)}">🗑️</button></div></div></div>`).join('') || (local ? '' : '<div class="vazio">Nenhuma pasta guardada ainda.</div>')}</div>
@@ -1087,7 +1105,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612141600';
+const VERSAO = '202612141610';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
