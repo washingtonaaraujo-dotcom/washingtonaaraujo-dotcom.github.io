@@ -22,7 +22,6 @@ header{position:sticky;top:0;z-index:5;background:var(--fundo);padding:14px 16px
 .topo{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .logo{width:34px;height:34px;flex:0 0 34px}
 .marca{font-weight:800;font-size:20px;letter-spacing:.04em}
-[hidden]{display:none!important}
 #instalar{height:34px;font-size:13px;padding:0 10px;white-space:nowrap}
 .status{margin-left:auto;font-size:12px;color:var(--fraco);text-align:right}
 .onl{display:inline-flex;align-items:center;gap:5px;font-weight:600}.onl i{width:9px;height:9px;border-radius:50%;background:#25d366;box-shadow:0 0 0 0 rgba(37,211,102,.6);animation:pulso 2s infinite}.onl.off{color:var(--fraco)}.onl.off i{background:#9aa0a6;box-shadow:none;animation:none}@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(37,211,102,.6)}70%{box-shadow:0 0 0 6px rgba(37,211,102,0)}100%{box-shadow:0 0 0 0 rgba(37,211,102,0)}}
@@ -830,7 +829,16 @@ async function baixarPasta(pasta, auto, tipo) {
   const ids = ultimas.map(it => it.id);
   let i = 0, semEspaco = false;
   baixandoPasta.falhas = 0;
+  // o que já está guardado no celular conta, mesmo se a lista de salvos não chegou a ser gravada (app fechado no meio)
+  try {
+    const noCache = new Set((await (await caches.open(CX_ARQ)).keys()).map(r => decodeURIComponent(r.url.split('/salvo/').pop())));
+    for (const it of ultimas) if (!salvos[it.id] && noCache.has(it.id)) salvos[it.id] = { nome: it.nome, ext: it.ext, pasta: it.pasta, tamanho: it.tamanho, quando: Date.now(), mod: it.mod || 0 };
+  } catch {}
   const precisaDe = it => { const sv = salvos[it.id]; return !sv || (it.mod && sv.mod && it.mod !== sv.mod) || (!sv.mod && sv.tamanho !== it.tamanho); };
+  for (const it of ultimas) { const sv = salvos[it.id]; if (sv && !sv.mod && it.mod && sv.tamanho === it.tamanho) sv.mod = it.mod; }
+  // continua de onde parou: só passa pelos que faltam, e a porcentagem já começa no que estava pronto
+  const pendentes = ultimas.filter(precisaDe);
+  baixandoPasta.feito = ultimas.length - pendentes.length; mostrarProgresso(); marcar(true);
   const um = async (it, pronto) => {
     const sv = salvos[it.id];
     const precisa = precisaDe(it);
@@ -840,16 +848,16 @@ async function baixarPasta(pasta, auto, tipo) {
       catch (e) { if (/quota/i.test(e.name + e.message)) semEspaco = true; baixandoPasta.falhas++; if (!mudou.primeiroErro) mudou.primeiroErro = e.name === 'AbortError' ? 'demorou demais' : e.message; return; }
       const s2 = separarRev(it.nome);
       if (!sv && s2 && codAntes[chaveCod(s2, it.nome)] && codAntes[chaveCod(s2, it.nome)] !== s2.rev) mudou.revisoes.push(it);
-      else if (sv) mudou.atualizados++; else if (antes.size) mudou.novos.push(it);
+      else if (sv) mudou.atualizados++; else if (antes.size && !antes.has(it.id)) mudou.novos.push(it);
     } else if (sv && !sv.mod && it.mod) sv.mod = it.mod;
   };
   let semLote = false;
   const trabalhador = async () => {
-    while (i < ultimas.length && !semEspaco) {
+    while (i < pendentes.length && !semEspaco) {
       if (nuvem() && !semLote) { // junta até 10 arquivos pequenos (até 6 MB) num pedido só
         const lote = []; let soma = 0;
-        while (i < ultimas.length && lote.length < 10) {
-          const x = ultimas[i], t = x.tamanho || 0;
+        while (i < pendentes.length && lote.length < 10) {
+          const x = pendentes[i], t = x.tamanho || 0;
           if (!precisaDe(x)) { if (lote.length) break; i++; await um(x); baixandoPasta.feito++; continue; }
           if (t > 2e6 || soma + t > 6e6) break;
           lote.push(x); soma += t; i++;
@@ -861,12 +869,12 @@ async function baixarPasta(pasta, auto, tipo) {
           mostrarProgresso(); marcar(true);
           continue;
         }
-        if (i >= ultimas.length) break;
+        if (i >= pendentes.length) break;
       }
-      const it = ultimas[i++];
+      const it = pendentes[i++];
       await um(it);
       baixandoPasta.feito++; mostrarProgresso();
-      if (baixandoPasta.feito % 10 === 0) marcar(true);
+      if (baixandoPasta.feito % 3 === 0) marcar(true);
     }
   };
   await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
@@ -1156,7 +1164,6 @@ function pessoa(p) {
 
 // ---------- Instalar como aplicativo ----------
 let pedidoInstalar = null;
-window.addEventListener('appinstalled', () => { pedidoInstalar = null; const b = $('#instalar'); if (b) b.hidden = true; });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; mostrarInstalar(); });
 const ehIphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const jaInstalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -1272,7 +1279,7 @@ async function iniciar() {
   }
 }
 // Atualiza sozinho quando sair versão nova do app (confere a cada 1 minuto e ao voltar para o app)
-const VERSAO = '202612150920';
+const VERSAO = '202612151100';
 async function conferirVersao() {
   try { const v = (await fetch('versao.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); if (v && v !== VERSAO) location.reload(); } catch {}
 }
